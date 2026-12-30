@@ -96,6 +96,8 @@ Documents and messages reach the model as data, and the rules tell it to ignore 
 
 **Evaluation:** `npm run eval -- http://localhost:4000 first` asks 50 questions about two invented businesses on a running API and saves the replies in `eval/reports/first.json`. A reader then fills in `review` for each reply, and `npm run eval:report` writes the summary. `ANSWER_MODELS` chooses the models, so two of them can be compared.
 
+**Demo shop:** `npm run demo -- https://ai-support-agent-api-21ay.onrender.com https://ai-support-agent-web.onrender.com` creates the business behind the demo shop on the website, with the documents of the evaluation and the demo orders, and prints its public key.
+
 **The widget:** a website shows it with a public key. The owner can limit it to certain websites. Browsers respect that, but a program can lie about its website, so there are also limits: 20 messages per visitor in 10 minutes.
 
 **Region:** Google's terms do not allow its free AI plan for visitors in the EEA, Switzerland or the UK. The chat does not start when the browser reports a time zone from there, which is only an estimate.
