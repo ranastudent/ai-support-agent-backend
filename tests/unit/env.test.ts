@@ -28,10 +28,13 @@ describe('loadEnv', () => {
     expect(load).not.toThrow(/too-short/);
   });
 
-  it('treats a missing or empty REDIS_URL as not set', () => {
-    expect(loadEnv({ ...REQUIRED }).REDIS_URL).toBeUndefined();
-    expect(loadEnv({ ...REQUIRED, REDIS_URL: '' }).REDIS_URL).toBeUndefined();
-  });
+  it.each(['REDIS_URL', 'GOOGLE_CLIENT_ID'] as const)(
+    'treats a missing or empty %s as not set',
+    (name) => {
+      expect(loadEnv({ ...REQUIRED })[name]).toBeUndefined();
+      expect(loadEnv({ ...REQUIRED, [name]: '' })[name]).toBeUndefined();
+    },
+  );
 
   it('splits CORS_ORIGINS and removes trailing slashes', () => {
     const env = loadEnv({ ...REQUIRED, CORS_ORIGINS: 'https://a.com/, https://b.com' });

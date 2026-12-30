@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { accountSchema, loginSchema, sessionSchema, signupSchema } from '../auth/schemas.js';
+import {
+  accountSchema,
+  googleLinkSchema,
+  googleLoginSchema,
+  loginSchema,
+  sessionSchema,
+  signupSchema,
+} from '../auth/schemas.js';
 import { errorSchema } from '../http/errors.js';
 import { healthSchema, statusSchema } from '../http/status.js';
 
@@ -63,6 +70,40 @@ export const openApiDocument = {
           400: error('A field is missing or wrong'),
           401: error('Wrong email or password'),
           429: error('Too many attempts'),
+        },
+      },
+    },
+    '/api/v1/auth/google': {
+      post: {
+        operationId: 'logInWithGoogle',
+        summary: 'Log in with Google, or create a business when `businessName` is given',
+        requestBody: input(googleLoginSchema),
+        responses: {
+          200: json(sessionSchema, 'Logged in. Also sets the refresh cookie.'),
+          201: json(sessionSchema, 'Created. Also sets the refresh cookie.'),
+          400: error('A field is wrong, or `google_login_invalid`: the credential is not valid'),
+          404: error('`google_account_new`: send the credential again with a `businessName`'),
+          409: error('`email_has_password`: log in with the password, then connect Google'),
+          429: error('Too many attempts'),
+          503: error('Login with Google is not set up'),
+        },
+      },
+    },
+    '/api/v1/auth/google/link': {
+      post: {
+        operationId: 'linkGoogle',
+        summary: 'Connect Google to the logged-in account',
+        security: [{ accessToken: [] }],
+        requestBody: input(googleLinkSchema),
+        responses: {
+          204: { description: 'Connected. The email is now verified.' },
+          400: error('A field is wrong, or `google_login_invalid`: the credential is not valid'),
+          401: error('Not logged in'),
+          409: error(
+            '`google_email_differs`, `google_already_connected` or `google_in_use` by another account',
+          ),
+          429: error('Too many attempts'),
+          503: error('Login with Google is not set up'),
         },
       },
     },
