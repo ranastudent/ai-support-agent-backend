@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Turn } from '../../src/ai/answers.js';
 import { createGeminiAnswers } from '../../src/ai/gemini-answers.js';
 import { createGeminiEmbeddings } from '../../src/ai/gemini-embeddings.js';
+import { createGeminiListener, createGeminiTranscriber } from '../../src/ai/gemini-transcribe.js';
 import { createAiProvider } from '../../src/ai/provider.js';
 
 const { signal } = new AbortController();
@@ -122,6 +123,49 @@ describe('Gemini answers', () => {
   ])('has no call after %s', async (_name, body) => {
     answer(body);
     expect((await ask()).calls).toEqual([]);
+  });
+});
+
+describe('Gemini transcripts', () => {
+  const recording = { bytes: Buffer.from('sound'), mimeType: 'audio/webm' };
+  const sent = () => JSON.parse(fetchMock.mock.calls[0]?.[1]?.body as string) as object;
+
+  it('asks Google not to store the recording and joins the text', async () => {
+    answer({
+      steps: [
+        { type: 'thought' },
+        {
+          type: 'model_output',
+          content: [
+            { type: 'text', text: ' জুতা ' },
+            { type: 'text', text: 'return?' },
+          ],
+        },
+      ],
+    });
+    const text = await createGeminiTranscriber('key').transcribe(recording, signal);
+    expect(text).toBe('জুতা return?');
+    expect(sent()).toMatchObject({
+      store: false,
+      input: [{ type: 'audio', data: 'c291bmQ=', mime_type: 'audio/webm' }],
+    });
+  });
+
+  it('refuses an answer without steps', async () => {
+    answer({ hello: 1 });
+    const pending = createGeminiTranscriber('key').transcribe(recording, signal);
+    await expect(pending).rejects.toMatchObject({ temporary: false });
+  });
+
+  it('reads the text of the second model', async () => {
+    const say = (text: string) => answer({ candidates: [{ content: { parts: [{ text }] } }] });
+    const listener = createGeminiListener('key');
+    say('{"text":" Hello "}');
+    expect(await listener.transcribe(recording, signal)).toBe('Hello');
+    say('Hello');
+    await expect(listener.transcribe(recording, signal)).rejects.toMatchObject({
+      temporary: false,
+    });
   });
 });
 

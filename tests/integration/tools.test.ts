@@ -31,7 +31,7 @@ let b: string;
 function build(dailyAnswerLimit: number) {
   return buildApp({
     chat: {
-      service: createChatService({ database, agent, dailyAnswerLimit }),
+      service: createChatService({ database, agent, listen: null, dailyAnswerLimit }),
       tokens: chatTokens,
     },
     conversations: createConversationService(database),

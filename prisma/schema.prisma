@@ -306,10 +306,26 @@ model Message {
   order        Order?          @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: NoAction)
   sources      MessageSource[]
   toolCalls    ToolCall[]
+  voice        VoiceRecording?
 
   @@unique([tenantId, id])
   @@index([tenantId, conversationId, createdAt])
   @@map("messages")
+}
+
+/// What a customer recorded. `delete_old_voice` removes it after 30 days; the text stays.
+model VoiceRecording {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  messageId String   @map("message_id") @db.Uuid
+  mimeType  String   @map("mime_type")
+  audio     Bytes
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  message Message @relation(fields: [tenantId, messageId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, messageId])
+  @@index([createdAt])
+  @@map("voice_recordings")
 }
 
 /// A quote below an answer. It is a copy, so it stays when the document is deleted.

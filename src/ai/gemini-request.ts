@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AiError } from './error.js';
 
-const BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
 const errorSchema = z.object({
   error: z.object({
@@ -16,8 +16,8 @@ const errorSchema = z.object({
 
 type Request = {
   apiKey: string;
-  model: string;
-  method: 'batchEmbedContents' | 'generateContent';
+  /** Below the version, such as `models/<name>:generateContent`. */
+  path: string;
   body: unknown;
   signal: AbortSignal;
   timeoutMs: number;
@@ -25,11 +25,11 @@ type Request = {
 
 /** Sends one request. Every failure becomes an `AiError` without the text of the provider. */
 export async function askGemini(request: Request): Promise<unknown> {
-  const { apiKey, model, method, signal, timeoutMs } = request;
+  const { apiKey, path, signal, timeoutMs } = request;
   let response: Response;
   let body: unknown;
   try {
-    response = await fetch(`${BASE}/${model}:${method}`, {
+    response = await fetch(`${BASE}/${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify(request.body),
