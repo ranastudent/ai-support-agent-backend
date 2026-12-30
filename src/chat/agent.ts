@@ -2,39 +2,60 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { Logger } from 'pino';
 import type { AnswerModel, ToolCall, Turn } from '../ai/answers.js';
 import { AiError } from '../ai/error.js';
-import type { HandoverReason } from '../generated/prisma/client.js';
+import type { ChatForm, HandoverReason } from '../generated/prisma/client.js';
+import { languageOf } from '../lib/language.js';
+import { toOrderNumber } from '../orders/describe.js';
+import { findUnprovenClaim } from './claims.js';
 import { maskPersonalData } from './mask.js';
 import {
+  checkOrderSchema,
+  getTools,
   handOverSchema,
+  openTicketSchema,
   passageId,
   submitAnswerSchema,
-  TOOLS,
   writeRules,
   writeTurns,
   type HistoryMessage,
 } from './prompt.js';
 import { isQuoteFrom } from './quotes.js';
 import type { FoundPassage, Search } from './search.js';
+import { getTexts, handoverText } from './texts.js';
 
 export type Source = { document: string; page: number | null; quote: string };
+
+export type UsedTool = { name: string; input: unknown; problem: string | null };
 
 export type Reply = {
   text: string;
   sources: Source[];
   outcome: 'answered' | 'conversation' | 'handover';
   handoverReason: HandoverReason | null;
-  model: string;
+  form: ChatForm | null;
+  formValue: string | null;
+  toolCalls: UsedTool[];
+  /** Null when no model was asked. */
+  model: string | null;
+  requests: number;
   inputTokens: number;
   outputTokens: number;
   topSimilarity: number | null;
 };
 
-type Question = {
+export type ProvenOrder = { number: string; text: string };
+
+export type Question = {
   tenantId: string;
   businessName: string;
   message: string;
   /** Oldest first, without the new message. */
   history: HistoryMessage[];
+  orders: {
+    /** False when the business has no orders. The model then has no tool for them. */
+    available: boolean;
+    /** The customer proved in this conversation that these are theirs. */
+    proven: ProvenOrder[];
+  };
 };
 
 const MAX_ROUNDS = 3;
@@ -44,88 +65,194 @@ const RETRY_AFTER_MS = 1_000;
 /** A reply without a source must be too short to hide a claim. */
 const MAX_CONVERSATION_LENGTH = 300;
 
+type Result = Pick<Reply, 'text' | 'sources' | 'outcome' | 'handoverReason' | 'form' | 'formValue'>;
+
 type Decision =
-  | { outcome: 'answered' | 'conversation'; text: string; sources: Source[] }
-  | { outcome: 'handover'; reason: HandoverReason }
-  /** Sent back to the model, which then gets another try. */
-  | { outcome: 'rejected'; problem: string };
+  | { type: 'finish'; result: Result }
+  /** The model gets this back and continues. */
+  | { type: 'continue'; output: Record<string, unknown> }
+  | { type: 'reject'; problem: string };
 
 /**
  * Answers one message of a customer from the documents of one business. It does not know which
  * channel the message came from. It never throws because of the AI service: a person takes over.
+ *
+ * When a model fails, the next one starts from the beginning. That is safe, because no tool
+ * changes anything.
  */
-export function createAgent(search: Search, model: AnswerModel, logger: Logger) {
+export function createAgent(search: Search, models: AnswerModel[], logger: Logger) {
   return async function reply(question: Question): Promise<Reply> {
-    const { tenantId, businessName, message, history } = question;
+    const { tenantId, businessName, message, history, orders } = question;
     const signal = AbortSignal.timeout(DEADLINE_MS);
-    const usage = { model: model.name, inputTokens: 0, outputTokens: 0 };
-    let passages: FoundPassage[] = [];
-
-    const finish = (decision: Exclude<Decision, { outcome: 'rejected' }>): Reply => {
-      const details = { ...usage, topSimilarity: passages[0]?.similarity ?? null };
-      if (decision.outcome !== 'handover') return { ...decision, handoverReason: null, ...details };
-      const { outcome, reason } = decision;
-      const text = handoverText(reason, message);
-      return { outcome, text, sources: [], handoverReason: reason, ...details };
+    const details = {
+      model: null as string | null,
+      requests: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+      topSimilarity: null as number | null,
+      toolCalls: [] as UsedTool[],
     };
 
-    try {
-      const previous = history.findLast(({ role }) => role === 'customer')?.text;
-      passages = await retryOnce(signal, () =>
-        search(tenantId, maskPersonalData(message), previous && maskPersonalData(previous), signal),
-      );
-      const rules = writeRules(businessName);
+    async function askModel(model: AnswerModel, found: FoundPassage[]): Promise<Result> {
+      const passages = [...found];
       const turns: Turn[] = writeTurns(history, message, passages);
+      const rules = writeRules(businessName, orders.available);
+      const tools = getTools(orders.available);
+      details.model = model.name;
 
       for (let round = 1; round <= MAX_ROUNDS; round++) {
-        const answer = await retryOnce(signal, () =>
-          model.ask({ rules, turns, tools: TOOLS, signal }),
-        );
-        usage.inputTokens += answer.inputTokens;
-        usage.outputTokens += answer.outputTokens;
+        details.requests += 1;
+        const answer = await model.ask({ rules, turns, tools, signal });
+        details.inputTokens += answer.inputTokens;
+        details.outputTokens += answer.outputTokens;
         const [call] = answer.calls;
         // The model refused, or a safety filter stopped it. Asking again would not help.
         if (!call) break;
 
-        const decision = decide(call, passages);
-        if (decision.outcome !== 'rejected') return finish(decision);
-        logger.info({ round, problem: decision.problem }, 'Answer rejected');
+        const decision = decide(call, passages, question);
+        const problem = decision.type === 'reject' ? decision.problem : null;
+        if (call.name !== 'submit_answer' || problem) {
+          details.toolCalls.push({ name: call.name, input: call.input, problem });
+        }
+        if (decision.type === 'finish') return decision.result;
+        if (problem) logger.info({ round, model: model.name, problem }, 'Answer rejected');
+        const output = decision.type === 'continue' ? decision.output : { error: problem };
         turns.push(
           { role: 'calls', calls: answer.calls, native: answer.native },
           {
             role: 'results',
-            results: answer.calls.map((rejected) => ({
-              call: rejected,
-              result: { error: decision.problem },
+            results: answer.calls.map((other) => ({
+              call: other,
+              result: other === call ? output : { error: 'Call one tool at a time.' },
             })),
           },
         );
       }
-      return finish({ outcome: 'handover', reason: 'not_supported' });
+      return handOver('not_supported', message);
+    }
+
+    try {
+      const previous = history.findLast(({ role }) => role === 'customer')?.text;
+      const found = await retryOnce(signal, () =>
+        search(tenantId, maskPersonalData(message), previous && maskPersonalData(previous), signal),
+      );
+      details.topSimilarity = found[0]?.similarity ?? null;
+
+      for (const model of models) {
+        try {
+          return { ...(await askModel(model, found)), ...details };
+        } catch (error) {
+          if (!(error instanceof AiError)) throw error;
+          logger.warn({ model: model.name, reason: error.message }, 'A model could not answer');
+        }
+      }
     } catch (error) {
       if (!(error instanceof AiError)) throw error;
-      logger.warn({ reason: error.message }, 'The AI service could not answer');
-      return finish({ outcome: 'handover', reason: 'ai_unavailable' });
+      logger.warn({ reason: error.message }, 'The search could not run');
     }
+    return { ...handOver('ai_unavailable', message), ...details };
   };
 }
 
 export type Agent = ReturnType<typeof createAgent>;
 
-function decide(call: ToolCall, passages: FoundPassage[]): Decision {
-  if (call.name === 'hand_over') {
-    const input = handOverSchema.safeParse(call.input);
-    return { outcome: 'handover', reason: input.data?.reason ?? 'not_in_documents' };
-  }
-  if (call.name !== 'submit_answer') return reject('This tool does not exist.');
-  const input = submitAnswerSchema.safeParse(call.input);
-  if (!input.success) return reject('The input does not match the description of the tool.');
+/** A person takes over. The form asks how the team can reach the customer. */
+function handOver(reason: HandoverReason, message: string): Result {
+  return {
+    outcome: 'handover',
+    text: handoverText(reason, languageOf(message)),
+    sources: [],
+    handoverReason: reason,
+    form: 'ticket',
+    formValue: reason === 'asked_for_human' ? null : message,
+  };
+}
 
+/** The reply when no answer is left for today. No model is asked. */
+export function createLimitReply(message: string): Reply {
+  return {
+    ...handOver('daily_limit', message),
+    toolCalls: [],
+    model: null,
+    requests: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    topSimilarity: null,
+  };
+}
+
+function decide(call: ToolCall, passages: FoundPassage[], question: Question): Decision {
+  const { message, orders } = question;
+  switch (call.name) {
+    case 'submit_answer':
+      return checkAnswer(call.input, passages, message);
+    case 'hand_over': {
+      const reason = handOverSchema.safeParse(call.input).data?.reason ?? 'not_in_documents';
+      return { type: 'finish', result: handOver(reason, message) };
+    }
+    case 'open_ticket': {
+      const summary = openTicketSchema.safeParse(call.input).data?.summary ?? message;
+      return showForm('ticket', summary, message);
+    }
+    case 'check_order_status': {
+      if (!orders.available) return reject('This tool does not exist.');
+      const typed = checkOrderSchema.safeParse(call.input).data?.order_number;
+      const number = typed ? toOrderNumber(typed) : null;
+      const proven = orders.proven.filter((order) => !number || order.number === number);
+      // The form is the same whether the order exists or not.
+      if (proven.length === 0) return showForm('order', number, message);
+      return { type: 'continue', output: { passages: addOrders(proven, passages) } };
+    }
+    default:
+      return reject('This tool does not exist.');
+  }
+}
+
+/** Makes the orders quotable like any other passage. */
+function addOrders(orders: ProvenOrder[], passages: FoundPassage[]) {
+  return orders.map(({ number, text }) => {
+    const document = `Order ${number}`;
+    let index = passages.findIndex((passage) => passage.id === number);
+    if (index < 0) {
+      index = passages.length;
+      passages.push({ id: number, document, page: null, text, similarity: 0 });
+    }
+    return { id: passageId(index), document, text };
+  });
+}
+
+function showForm(form: ChatForm, formValue: string | null, message: string): Decision {
+  const texts = getTexts(languageOf(message));
+  return {
+    type: 'finish',
+    result: {
+      outcome: 'conversation',
+      text: form === 'order' ? texts.order_form : texts.ticket_form,
+      sources: [],
+      handoverReason: null,
+      form,
+      formValue,
+    },
+  };
+}
+
+function checkAnswer(answer: unknown, passages: FoundPassage[], message: string): Decision {
+  const input = submitAnswerSchema.safeParse(answer);
+  if (!input.success) return reject('The input does not match the description of the tool.');
   const { kind, text } = input.data;
+  const finish = (outcome: 'answered' | 'conversation', sources: Source[]): Decision => ({
+    type: 'finish',
+    result: { outcome, text, sources, handoverReason: null, form: null, formValue: null },
+  });
+
+  const claim = findUnprovenClaim(text, [message, ...passages.map((passage) => passage.text)]);
+  if (claim) {
+    return reject(`${JSON.stringify(claim)} is not in the passages. Leave it out or hand over.`);
+  }
   if (kind === 'conversation') {
     const holdsFacts = text.length > MAX_CONVERSATION_LENGTH || /\p{Nd}/u.test(text);
     if (holdsFacts) return reject('This reply contains facts. Use kind "facts" with sources.');
-    return { outcome: 'conversation', text, sources: [] };
+    return finish('conversation', []);
   }
 
   if (input.data.sources.length === 0) {
@@ -139,16 +266,20 @@ function decide(call: ToolCall, passages: FoundPassage[]): Decision {
         `The quote ${JSON.stringify(quote)} is not in passage ${JSON.stringify(id)}. Copy at least a few words exactly. If the passages do not contain the answer, call hand_over.`,
       );
     }
-    const source = { document: passage.document, page: passage.page, quote };
+    const source = {
+      document: passage.document,
+      page: passage.page,
+      quote: quote.replaceAll('\\n', '\n'),
+    };
     const known = sources.some(
-      (other) => other.quote === quote && other.document === source.document,
+      (other) => other.quote === source.quote && other.document === source.document,
     );
     if (!known) sources.push(source);
   }
-  return { outcome: 'answered', text, sources };
+  return finish('answered', sources);
 }
 
-const reject = (problem: string): Decision => ({ outcome: 'rejected', problem });
+const reject = (problem: string): Decision => ({ type: 'reject', problem });
 
 /** A short failure should not reach the customer. */
 async function retryOnce<T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> {
@@ -161,23 +292,4 @@ async function retryOnce<T>(signal: AbortSignal, work: () => Promise<T>): Promis
     await sleep(RETRY_AFTER_MS);
     return work();
   }
-}
-
-/** Written by hand, so that a handover never contains a claim of the model. */
-const HANDOVER_TEXTS = {
-  en: {
-    asked_for_human: 'Of course. I have passed this conversation to the team.',
-    ai_unavailable: 'I cannot answer right now, so I have passed your question to the team.',
-    unknown: 'I am not sure about this, so I have passed your question to the team.',
-  },
-  bn: {
-    asked_for_human: 'অবশ্যই। আমি এই কথোপকথনটি টিমের কাছে পাঠিয়ে দিয়েছি।',
-    ai_unavailable: 'আমি এই মুহূর্তে উত্তর দিতে পারছি না, তাই আপনার প্রশ্নটি টিমের কাছে পাঠিয়ে দিয়েছি।',
-    unknown: 'এ বিষয়ে আমি নিশ্চিত নই, তাই আপনার প্রশ্নটি টিমের কাছে পাঠিয়ে দিয়েছি।',
-  },
-};
-
-function handoverText(reason: HandoverReason, message: string): string {
-  const texts = HANDOVER_TEXTS[/\p{Script=Bengali}/u.test(message) ? 'bn' : 'en'];
-  return reason in texts ? texts[reason as keyof typeof texts] : texts.unknown;
 }

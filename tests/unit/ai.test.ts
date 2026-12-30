@@ -75,7 +75,7 @@ describe('Gemini embeddings', () => {
 describe('Gemini answers', () => {
   const tools = [{ name: 'hand_over', description: 'd', parameters: { type: 'object' } }];
   const ask = (turns: Turn[] = [{ role: 'customer', text: 'hi' }]) =>
-    createGeminiAnswers('key').ask({ rules: 'rules', turns, tools, signal });
+    createGeminiAnswers('key', 'gemini-test').ask({ rules: 'rules', turns, tools, signal });
   const content = {
     role: 'model',
     parts: [
@@ -96,7 +96,7 @@ describe('Gemini answers', () => {
       outputTokens: 5,
     });
     const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toMatch(/\/models\/gemini-3\.5-flash-lite:generateContent$/);
+    expect(url).toMatch(/\/models\/gemini-test:generateContent$/);
     expect(JSON.parse(init?.body as string)).toMatchObject({
       systemInstruction: { parts: [{ text: 'rules' }] },
       contents: [{ role: 'user', parts: [{ text: 'hi' }] }],

@@ -21,6 +21,8 @@ model Tenant {
   documents     Document[]
   widget        Widget?
   conversations Conversation[]
+  orders        Order[]
+  usage         UsageDaily[]
 
   @@map("tenants")
 }
@@ -171,6 +173,7 @@ model Conversation {
 
   tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   messages Message[]
+  tickets  Ticket[]
 
   @@unique([tenantId, id])
   @@index([tenantId, lastMessageAt])
@@ -201,8 +204,20 @@ enum HandoverReason {
   /// The model gave no quote, or one that is not in the documents.
   not_supported
   ai_unavailable
+  /// The business or the whole app has used up its answers for today.
+  daily_limit
 
   @@map("handover_reason")
+}
+
+/// A form below a reply. Backend code reads it, and the AI service never sees the contact in it.
+enum ChatForm {
+  /// Order number and contact, to look up an order.
+  order
+  /// A message and a contact for the team.
+  ticket
+
+  @@map("chat_form")
 }
 
 model Message {
@@ -220,10 +235,17 @@ model Message {
   latencyMs      Int?            @map("latency_ms")
   /// Of the closest passage, from 0 to 1. Used to tune the search.
   topSimilarity  Float?          @map("top_similarity")
+  form           ChatForm?
+  /// What the form starts with: an order number, or a message to the team.
+  formValue      String?         @map("form_value")
+  /// The customer proved with a contact that this order is theirs.
+  orderId        String?         @map("order_id") @db.Uuid
   createdAt      DateTime        @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
 
   conversation Conversation    @relation(fields: [tenantId, conversationId], references: [tenantId, id], onDelete: Cascade)
+  order        Order?          @relation(fields: [tenantId, orderId], references: [tenantId, id], onDelete: NoAction)
   sources      MessageSource[]
+  toolCalls    ToolCall[]
 
   @@unique([tenantId, id])
   @@index([tenantId, conversationId, createdAt])
@@ -244,4 +266,93 @@ model MessageSource {
 
   @@unique([tenantId, messageId, position])
   @@map("message_sources")
+}
+
+/// One tool that the model asked for while it worked on a reply.
+model ToolCall {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String  @map("tenant_id") @db.Uuid
+  messageId String  @map("message_id") @db.Uuid
+  position  Int
+  name      String
+  input     Json
+  /// Why the backend refused the call.
+  problem   String?
+
+  message Message @relation(fields: [tenantId, messageId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, messageId, position])
+  @@map("tool_calls")
+}
+
+enum OrderStatus {
+  processing
+  shipped
+  delivered
+  cancelled
+
+  @@map("order_status")
+}
+
+/// Demo data for the order tool. A real shop would connect its own system here.
+model Order {
+  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String      @map("tenant_id") @db.Uuid
+  number       String
+  customerName String      @map("customer_name")
+  email        String
+  phone        String
+  status       OrderStatus
+  items        String
+  totalTaka    Int         @map("total_taka")
+  expectedOn   DateTime?   @map("expected_on") @db.Date
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([tenantId, number])
+  @@unique([tenantId, id])
+  @@map("orders")
+}
+
+enum TicketStatus {
+  open
+  closed
+
+  @@map("ticket_status")
+}
+
+/// A request to the team, with a way to reach the customer.
+model Ticket {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String       @map("tenant_id") @db.Uuid
+  conversationId String       @map("conversation_id") @db.Uuid
+  message        String
+  /// The email or phone number that the customer typed into the form.
+  contact        String
+  status         TicketStatus @default(open)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  conversation Conversation @relation(fields: [tenantId, conversationId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, conversationId])
+  @@map("tickets")
+}
+
+/// What one business used on one day (UTC). The function `claim_answer` counts the answers.
+model UsageDaily {
+  tenantId     String   @map("tenant_id") @db.Uuid
+  date         DateTime @db.Date
+  answers      Int      @default(0)
+  aiRequests   Int      @default(0) @map("ai_requests")
+  inputTokens  Int      @default(0) @map("input_tokens")
+  outputTokens Int      @default(0) @map("output_tokens")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, date])
+  @@index([date])
+  @@map("usage_daily")
 }

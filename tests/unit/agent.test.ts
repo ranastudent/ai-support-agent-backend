@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnswerModel, ModelReply, Turn } from '../../src/ai/answers.js';
 import { AiError } from '../../src/ai/error.js';
-import { createAgent } from '../../src/chat/agent.js';
+import { createAgent, type Question } from '../../src/chat/agent.js';
+import { findUnprovenClaim } from '../../src/chat/claims.js';
 import { maskPersonalData } from '../../src/chat/mask.js';
 import type { HistoryMessage } from '../../src/chat/prompt.js';
 import { isQuoteFrom } from '../../src/chat/quotes.js';
@@ -18,7 +19,12 @@ const passage: FoundPassage = {
 };
 const search = vi.fn<Search>();
 const ask = vi.fn<AnswerModel['ask']>();
-const agent = createAgent(search, { name: 'test', ask }, createLogger({ level: 'silent' }));
+const askBackup = vi.fn<AnswerModel['ask']>();
+const models = [
+  { name: 'test', ask },
+  { name: 'backup', ask: askBackup },
+];
+const agent = createAgent(search, models, createLogger({ level: 'silent' }));
 
 const calls = (name: string, input: unknown): ModelReply => ({
   calls: [{ name, input }],
@@ -29,14 +35,19 @@ const calls = (name: string, input: unknown): ModelReply => ({
 const facts = (quote: string, text = 'Within 14 days.', id = 'P1') =>
   calls('submit_answer', { kind: 'facts', text, sources: [{ passage: id, quote }] });
 const chat = (text: string) => calls('submit_answer', { kind: 'conversation', text, sources: [] });
-const send = (message = 'Can I return shoes?', history: HistoryMessage[] = []) =>
-  agent({ tenantId: 't', businessName: 'Shop', message, history });
+const order = { number: 'DT-1002', text: 'Order number: DT-1002\nOrder status: on the way' };
+const send = (
+  message = 'Can I return shoes?',
+  history: HistoryMessage[] = [],
+  orders: Question['orders'] = { available: false, proven: [] },
+) => agent({ tenantId: 't', businessName: 'Shop', message, history, orders });
 const sentTurns = (call = 0): Turn[] => ask.mock.calls[call]?.[0].turns ?? [];
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout'], shouldAdvanceTime: true, advanceTimeDelta: 200 });
   search.mockReset().mockResolvedValue([passage]);
   ask.mockReset();
+  askBackup.mockReset().mockRejectedValue(new AiError('503', true));
 });
 afterEach(() => vi.useRealTimers());
 
@@ -48,6 +59,10 @@ describe('agent', () => {
       text: 'Within 14 days.',
       sources: [{ document: 'policy.pdf', page: 2, quote: 'return shoes within 14 days' }],
       handoverReason: null,
+      form: null,
+      formValue: null,
+      toolCalls: [],
+      requests: 1,
       model: 'test',
       inputTokens: 100,
       outputTokens: 10,
@@ -73,7 +88,7 @@ describe('agent', () => {
       sources: [],
       inputTokens: 300,
     });
-    expect(reply.text).toMatch(/passed your question to the team/);
+    expect(reply.text).toMatch(/the team will get back to you/);
     expect(ask).toHaveBeenCalledTimes(3);
   });
 
@@ -105,7 +120,7 @@ describe('agent', () => {
   it('hands over in the language of the customer', async () => {
     ask.mockResolvedValue(calls('hand_over', { reason: 'not_in_documents' }));
     expect(await send()).toMatchObject({ handoverReason: 'not_in_documents' });
-    expect((await send('আপনারা কি বাইক বিক্রি করেন?')).text).toMatch(/টিমের কাছে/);
+    expect((await send('আপনারা কি বাইক বিক্রি করেন?')).text).toMatch(/টিম আপনাকে জানাবে/);
     ask.mockResolvedValue(calls('hand_over', { reason: 'asked_for_human' }));
     expect(await send()).toMatchObject({ text: expect.stringMatching(/^Of course/) as string });
   });
@@ -116,10 +131,9 @@ describe('agent', () => {
     expect(ask).toHaveBeenCalledTimes(1);
   });
 
-  it('tries once more after a short failure', async () => {
-    ask
-      .mockRejectedValueOnce(new AiError('503', true))
-      .mockResolvedValue(facts('Bring the receipt'));
+  it('searches once more after a short failure', async () => {
+    search.mockRejectedValueOnce(new AiError('503', true));
+    ask.mockResolvedValue(facts('Bring the receipt'));
     expect((await send()).outcome).toBe('answered');
   });
 
@@ -164,6 +178,95 @@ describe('agent', () => {
   });
 });
 
+describe('tools', () => {
+  const available = { available: true, proven: [] };
+
+  it('shows the order form without saying whether the order exists', async () => {
+    ask.mockResolvedValue(calls('check_order_status', { order_number: '#dt 1002' }));
+    expect(await send('Where is my order?', [], available)).toMatchObject({
+      outcome: 'conversation',
+      form: 'order',
+      formValue: 'DT-1002',
+      toolCalls: [{ name: 'check_order_status', problem: null }],
+    });
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the model an order only after the customer proved it', async () => {
+    ask
+      .mockResolvedValueOnce(calls('check_order_status', {}))
+      .mockResolvedValueOnce(facts('Order status: on the way', 'It is on the way.', 'P2'));
+    const reply = await send('When will it come?', [], { available: true, proven: [order] });
+    expect(reply).toMatchObject({
+      outcome: 'answered',
+      sources: [{ document: 'Order DT-1002', page: null, quote: 'Order status: on the way' }],
+    });
+    expect(JSON.stringify(sentTurns(0).slice(0, 1))).not.toMatch(/on the way/);
+  });
+
+  it('asks for proof again for another order', async () => {
+    ask.mockResolvedValue(calls('check_order_status', { order_number: 'DT-1001' }));
+    const reply = await send('And DT-1001?', [], { available: true, proven: [order] });
+    expect(reply).toMatchObject({ form: 'order', formValue: 'DT-1001' });
+  });
+
+  it('does not offer or run the order tool for a business without orders', async () => {
+    ask.mockResolvedValue(calls('check_order_status', {}));
+    expect((await send('Where is my order?')).form).toBe('ticket');
+    const names = ask.mock.calls[0]?.[0].tools.map(({ name }) => name);
+    expect(names).toEqual(['submit_answer', 'hand_over', 'open_ticket']);
+  });
+
+  it('lets the customer check a ticket before it is sent', async () => {
+    ask.mockResolvedValue(calls('open_ticket', { summary: 'My cup arrived broken.' }));
+    expect(await send('it is broken!!')).toMatchObject({
+      outcome: 'conversation',
+      form: 'ticket',
+      formValue: 'My cup arrived broken.',
+    });
+  });
+});
+
+describe('a second model', () => {
+  it('takes over from the start when the first one fails', async () => {
+    ask
+      .mockResolvedValueOnce(facts('invented words'))
+      .mockRejectedValueOnce(new AiError('429', true, 30_000));
+    askBackup.mockReset().mockResolvedValue(facts('Bring the receipt'));
+    expect(await send()).toMatchObject({ outcome: 'answered', model: 'backup', requests: 3 });
+    // It must not get signatures of the other model.
+    expect(askBackup.mock.calls[0]?.[0].turns).toHaveLength(1);
+  });
+
+  it('is not asked when the first one hands over', async () => {
+    ask.mockResolvedValue(calls('hand_over', { reason: 'not_in_documents' }));
+    await send();
+    expect(askBackup).not.toHaveBeenCalled();
+  });
+});
+
+describe('findUnprovenClaim', () => {
+  const texts = ['Tea costs 1,250.00 taka. Call 01712-345678 or see tea.example.com/help.'];
+  it.each([
+    ['Tea costs 1250 taka.', null],
+    ['চায়ের দাম ১২৫০ টাকা।', null],
+    ['Call 01712 345678.', null],
+    ['See https://evil.example.org now.', 'https://evil.example.org'],
+    ['See evil-shop.com.', 'evil-shop.com'],
+    ['See tea.example.com/help.', null],
+    ['Write to boss@evil.example.', 'boss@evil.example'],
+    ['Tea costs 950 taka.', '950'],
+    ['It takes 3 to 5 days.', null],
+  ])('%s', (answer, claim) => {
+    expect(findUnprovenClaim(answer, texts)).toBe(claim);
+  });
+
+  it('refuses the answer, even with a real quote', async () => {
+    ask.mockResolvedValue(facts('Bring the receipt', 'Pay at pay-here.com with the receipt.'));
+    expect((await send()).outcome).toBe('handover');
+  });
+});
+
 describe('isQuoteFrom', () => {
   it.each([
     ['other quotation marks and spaces', 'It’s  “open”\nevery day', `It's "open" every day`],
@@ -171,6 +274,7 @@ describe('isQuoteFrom', () => {
     ['a Bengali sentence', 'আমরা প্রতিদিন খোলা', 'আমরা প্রতিদিন খোলা।'],
     ['bold text in Markdown', 'open every day', 'We are **open** every day'],
     ['a whole short passage', 'Yes', 'Yes'],
+    ['a line break written as text', 'price: 300\\nstock: 0', 'price: 300\nstock: 0'],
   ])('accepts %s', (_name, quote, text) => {
     expect(isQuoteFrom(quote, text)).toBe(true);
   });

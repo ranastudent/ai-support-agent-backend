@@ -6,7 +6,12 @@ import { createRateLimiter, enforceLimit } from '../http/rate-limit.js';
 import type { WidgetService } from '../widget/service.js';
 import { chatProblem } from './problems.js';
 import { isAllowedTimeZone } from './region.js';
-import { sendMessageSchema, startChatSchema } from './schemas.js';
+import {
+  checkOrderFormSchema,
+  sendMessageSchema,
+  startChatSchema,
+  ticketFormSchema,
+} from './schemas.js';
 import type { ChatService } from './service.js';
 import { CHAT_TOKEN_SECONDS, type ChatIdentity, type ChatTokens } from './tokens.js';
 
@@ -46,6 +51,12 @@ export function createChatRouter(deps: ChatDependencies) {
   const getChat = (res: Response) => res.locals.chat as ChatIdentity;
   const addresses = (req: Request) => clientAddresses(req, clientIpHeader);
 
+  const enforceMessageLimits = (req: Request) => {
+    const { connection, visitor } = addresses(req);
+    enforceLimit(messagesPerConnection, connection);
+    enforceLimit(messagesPerVisitor, visitor);
+  };
+
   router.post('/chat', async (req, res) => {
     const { key, website, timeZone } = parseBody(startChatSchema, req.body);
     const { connection, visitor } = addresses(req);
@@ -77,10 +88,20 @@ export function createChatRouter(deps: ChatDependencies) {
 
   router.post('/chat/messages', requireChat, async (req, res) => {
     const { text } = parseBody(sendMessageSchema, req.body);
-    const { connection, visitor } = addresses(req);
-    enforceLimit(messagesPerConnection, connection);
-    enforceLimit(messagesPerVisitor, visitor);
+    enforceMessageLimits(req);
     res.status(201).json(await service.send(getChat(res), 'web', text));
+  });
+
+  router.post('/chat/order', requireChat, async (req, res) => {
+    const form = parseBody(checkOrderFormSchema, req.body);
+    enforceMessageLimits(req);
+    res.status(201).json(await service.checkOrder(getChat(res), 'web', form));
+  });
+
+  router.post('/chat/ticket', requireChat, async (req, res) => {
+    const form = parseBody(ticketFormSchema, req.body);
+    enforceMessageLimits(req);
+    res.status(201).json(await service.openTicket(getChat(res), 'web', form));
   });
 
   return router;

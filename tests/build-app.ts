@@ -1,10 +1,14 @@
 import type { AuthService } from '../src/auth/service.js';
 import { createAccessTokens } from '../src/auth/tokens.js';
+import type { ConversationService } from '../src/chat/conversations.js';
 import type { ChatService } from '../src/chat/service.js';
 import { createChatTokens } from '../src/chat/tokens.js';
 import type { DocumentService } from '../src/documents/service.js';
 import { createApp, type AppDependencies } from '../src/http/app.js';
 import { createLogger } from '../src/lib/logger.js';
+import type { OrderService } from '../src/orders/service.js';
+import type { TicketService } from '../src/tickets/service.js';
+import type { UsageService } from '../src/usage/service.js';
 import type { WidgetService } from '../src/widget/service.js';
 
 export const DASHBOARD = 'https://dashboard.example.com';
@@ -25,6 +29,10 @@ export function buildApp({
     documents: { service: {} as DocumentService, wakeRunner: () => undefined },
     widgets: {} as WidgetService,
     chat: { service: {} as ChatService, tokens: chatTokens },
+    conversations: {} as ConversationService,
+    orders: {} as OrderService,
+    tickets: {} as TicketService,
+    usage: {} as UsageService,
     ...overrides,
   });
 }

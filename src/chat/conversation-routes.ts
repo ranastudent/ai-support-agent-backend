@@ -1,13 +1,12 @@
 import { Router } from 'express';
-import { z } from 'zod';
 import { getIdentity, requireLogin } from '../auth/require-login.js';
 import type { AccessTokens } from '../auth/tokens.js';
-import { parseBody } from '../http/errors.js';
+import { parseBody, readUuid } from '../http/errors.js';
+import type { ConversationService } from './conversations.js';
 import { chatProblem } from './problems.js';
 import { changeConversationSchema, listConversationsSchema } from './schemas.js';
-import type { ChatService } from './service.js';
 
-export type ConversationDependencies = { service: ChatService; accessTokens: AccessTokens };
+export type ConversationDependencies = { service: ConversationService; accessTokens: AccessTokens };
 
 /** What the owner sees in the dashboard. */
 export function createConversationRouter({ service, accessTokens }: ConversationDependencies) {
@@ -36,7 +35,7 @@ export function createConversationRouter({ service, accessTokens }: Conversation
 }
 
 function readId(value: unknown): string {
-  const id = z.uuid().safeParse(value);
-  if (!id.success) throw chatProblem('conversation_not_found');
-  return id.data;
+  const id = readUuid(value);
+  if (!id) throw chatProblem('conversation_not_found');
+  return id;
 }

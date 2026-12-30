@@ -4,6 +4,7 @@ import type { AnswerModel } from '../../src/ai/answers.js';
 import { createFakeAnswers, createFakeEmbeddings } from '../../src/ai/fake.js';
 import { createAgent } from '../../src/chat/agent.js';
 import type { Chat, ConversationDetail, ConversationList } from '../../src/chat/schemas.js';
+import { createConversationService } from '../../src/chat/conversations.js';
 import { createSearch } from '../../src/chat/search.js';
 import { createChatService } from '../../src/chat/service.js';
 import { createDatabase } from '../../src/db/client.js';
@@ -21,7 +22,9 @@ const fakeAnswers = createFakeAnswers();
 const ask = vi.fn<AnswerModel['ask']>();
 const search = createSearch(database, embeddings);
 const logger = createLogger({ level: 'silent' });
-const chatService = createChatService(database, createAgent(search, { name: 'fake', ask }, logger));
+const agent = createAgent(search, [{ name: 'fake', ask }], logger);
+const chatService = createChatService({ database, agent, dailyAnswerLimit: 1000 });
+const conversations = createConversationService(database);
 const widgets = createWidgetService(database);
 
 let app: ReturnType<typeof buildApp>;
@@ -58,9 +61,10 @@ beforeAll(async () => {
 beforeEach(async () => {
   await owner.conversation.deleteMany();
   await owner.widget.deleteMany();
+  await owner.usageDaily.deleteMany();
   ask.mockReset().mockImplementation(fakeAnswers.ask);
   // A new app also has new rate limits.
-  app = buildApp({ widgets, chat: { service: chatService, tokens: chatTokens } });
+  app = buildApp({ widgets, conversations, chat: { service: chatService, tokens: chatTokens } });
 });
 afterAll(async () => {
   await owner.tenant.deleteMany({ where: { id: { in: [a, b] } } });
@@ -213,6 +217,7 @@ describe('answering', () => {
     });
     const { conversations, needsHuman, hasMore } = await list('?status=needs_human');
     expect({ needsHuman, hasMore }).toEqual({ needsHuman: 1, hasMore: false });
+    expect(conversations[0]?.preview).toBe('Do you sell motorbikes?');
     const id = conversations[0]?.id ?? '';
     const detail = (await call(a, 'get', `/conversations/${id}`)).body as ConversationDetail;
     expect(detail.messages[1]).toMatchObject({ handoverReason: 'not_in_documents' });
@@ -259,7 +264,7 @@ describe('answering', () => {
   });
 
   it('says so when no AI provider is set up', async () => {
-    const service = createChatService(database, null);
+    const service = createChatService({ database, agent: null, dailyAnswerLimit: 1000 });
     app = buildApp({ widgets, chat: { service, tokens: chatTokens } });
     expect((await send(await startChat(), 'hello')).status).toBe(503);
   });

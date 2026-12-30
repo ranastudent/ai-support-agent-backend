@@ -7,6 +7,7 @@ const PROBLEMS = {
   chat_expired: [401, 'This chat has ended. Please start a new one.'],
   chat_unavailable: [503, 'The chat is not available at the moment.'],
   still_answering: [409, 'Please wait for the answer to your last message.'],
+  order_not_found: [404, 'No order matches this number together with this email or phone number.'],
   conversation_not_found: [404, 'This conversation does not exist.'],
 } as const satisfies Record<string, readonly [number, string]>;
 

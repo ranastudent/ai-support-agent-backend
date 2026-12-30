@@ -1,0 +1,81 @@
+import type { Database } from '../db/client.js';
+import { withTenant } from '../db/tenant.js';
+import type { Conversation, ConversationStatus } from '../generated/prisma/client.js';
+import { toMessage, withSources } from './messages.js';
+import { chatProblem } from './problems.js';
+import type { ConversationDetail, ConversationList } from './schemas.js';
+
+const PAGE_SIZE = 30;
+const PREVIEW_LENGTH = 140;
+const MAX_MESSAGES_SHOWN = 200;
+
+/** What the owner does with conversations. Customers use the chat service. */
+export function createConversationService(database: Database) {
+  return {
+    list(
+      tenantId: string,
+      { status, before }: { status?: ConversationStatus; before?: string },
+    ): Promise<ConversationList> {
+      return withTenant(database, tenantId, async (tx) => {
+        const rows = await tx.conversation.findMany({
+          where: { status, lastMessageAt: before ? { lt: new Date(before) } : undefined },
+          orderBy: { lastMessageAt: 'desc' },
+          take: PAGE_SIZE + 1,
+          include: {
+            messages: { where: { role: 'customer' }, orderBy: { createdAt: 'desc' }, take: 1 },
+          },
+        });
+        return {
+          conversations: rows.slice(0, PAGE_SIZE).map(({ messages, ...conversation }) => ({
+            ...toConversation(conversation),
+            preview: [...(messages[0]?.content ?? '')].slice(0, PREVIEW_LENGTH).join(''),
+          })),
+          needsHuman: await tx.conversation.count({ where: { status: 'needs_human' } }),
+          hasMore: rows.length > PAGE_SIZE,
+        };
+      });
+    },
+
+    getConversation(tenantId: string, id: string): Promise<ConversationDetail> {
+      return withTenant(database, tenantId, async (tx) => {
+        const conversation = await tx.conversation.findUnique({ where: { id } });
+        if (!conversation) throw chatProblem('conversation_not_found');
+        const messages = await tx.message.findMany({
+          where: { conversationId: id },
+          include: { ...withSources, toolCalls: { orderBy: { position: 'asc' } } },
+          orderBy: { createdAt: 'desc' },
+          take: MAX_MESSAGES_SHOWN,
+        });
+        return {
+          ...toConversation(conversation),
+          messages: messages.reverse().map((message) => ({
+            ...toMessage(message),
+            handoverReason: message.handoverReason,
+            model: message.model,
+            latencyMs: message.latencyMs,
+            tools: message.toolCalls.map(({ name, problem }) => ({ name, problem })),
+          })),
+        };
+      });
+    },
+
+    async changeStatus(tenantId: string, id: string, status: 'open' | 'closed'): Promise<void> {
+      const { count } = await withTenant(database, tenantId, (tx) =>
+        tx.conversation.updateMany({ where: { id }, data: { status } }),
+      );
+      if (count === 0) throw chatProblem('conversation_not_found');
+    },
+  };
+}
+
+export type ConversationService = ReturnType<typeof createConversationService>;
+
+function toConversation({ id, channel, status, lastMessageAt, createdAt }: Conversation) {
+  return {
+    id,
+    channel,
+    status,
+    lastMessageAt: lastMessageAt.toISOString(),
+    createdAt: createdAt.toISOString(),
+  };
+}
