@@ -5,7 +5,8 @@ import { hashPassword, verifyPassword } from '../../src/auth/password.js';
 import type { AuthService } from '../../src/auth/service.js';
 import { createAccessTokens, createRefreshToken, readRefreshToken } from '../../src/auth/tokens.js';
 import { createRateLimiter } from '../../src/http/rate-limit.js';
-import { buildApp } from '../build-app.js';
+import { createLogger } from '../../src/lib/logger.js';
+import { accessTokens, buildApp } from '../build-app.js';
 
 const identity = { userId: crypto.randomUUID(), tenantId: crypto.randomUUID() };
 
@@ -125,6 +126,35 @@ describe('account routes', () => {
     expect(blocked.status).toBe(429);
     expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
     expect((await guess('someone@else.com')).status).toBe(401);
+  });
+
+  it('limits one address across many emails, using the header set by the host', async () => {
+    const app = buildApp({
+      auth: { service: wrongLogin, accessTokens, secureCookies: true, clientIpHeader: 'x-host-ip' },
+    });
+    const from = (address: string, forwardedFor: string) =>
+      request(app)
+        .post('/api/v1/auth/login')
+        .set('X-Host-Ip', address)
+        .set('X-Forwarded-For', forwardedFor)
+        .send({ email: `${crypto.randomUUID()}@shop.com`, password: 'guess-guess' });
+    for (let i = 0; i < 30; i++) expect((await from('192.0.2.1', `10.0.0.${i}`)).status).toBe(401);
+    expect((await from('192.0.2.1', '10.0.0.99')).status).toBe(429);
+    expect((await from('192.0.2.2', '10.0.0.99')).status).toBe(401);
+  });
+
+  it('logs a failed login without the email or the address', async () => {
+    let logs = '';
+    const logger = createLogger({
+      level: 'info',
+      destination: { write: (line) => void (logs += line) },
+    });
+    await request(buildApp({ logger, service: wrongLogin }))
+      .post('/api/v1/auth/login')
+      .set('X-Forwarded-For', '192.0.2.7')
+      .send({ email: 'owner@shop.com', password: 'guess-guess' });
+    expect(logs).toContain('Login failed');
+    expect(logs).not.toMatch(/owner@|192\.0\.2|guess/);
   });
 
   it.each([undefined, 'Bearer', 'Bearer nonsense', 'Basic abc'])(

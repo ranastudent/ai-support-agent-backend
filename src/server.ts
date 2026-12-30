@@ -34,6 +34,7 @@ const app = createApp({
   auth: {
     service: createAuthService(database),
     accessTokens: createAccessTokens(env.JWT_SECRET),
+    clientIpHeader: env.CLIENT_IP_HEADER,
     secureCookies: env.NODE_ENV === 'production',
   },
 });
