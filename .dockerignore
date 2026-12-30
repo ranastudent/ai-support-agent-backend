@@ -1,0 +1,9 @@
+*
+!package.json
+!package-lock.json
+!prisma
+!prisma.config.ts
+!tsconfig.json
+!tsconfig.build.json
+!src
+src/generated
