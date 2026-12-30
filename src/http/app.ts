@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import { createAuthRouter, type AuthDependencies } from '../auth/routes.js';
+import { createDocumentRouter, type DocumentDependencies } from '../documents/routes.js';
 import { HttpError } from './errors.js';
 import { getStatus, type StatusChecks } from './status.js';
 
@@ -12,9 +13,10 @@ export type AppDependencies = {
   corsOrigins: string[];
   checks: StatusChecks;
   auth: Omit<AuthDependencies, 'allowedOrigins'>;
+  documents: Omit<DocumentDependencies, 'accessTokens'>;
 };
 
-export function createApp({ logger, corsOrigins, checks, auth }: AppDependencies) {
+export function createApp({ logger, corsOrigins, checks, auth, documents }: AppDependencies) {
   const app = express();
 
   // Render puts exactly one proxy in front of the app.
@@ -51,6 +53,7 @@ export function createApp({ logger, corsOrigins, checks, auth }: AppDependencies
   });
 
   app.use('/api/v1', createAuthRouter({ ...auth, allowedOrigins: corsOrigins }));
+  app.use('/api/v1', createDocumentRouter({ ...documents, accessTokens: auth.accessTokens }));
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'not_found', message: 'Route not found' } });

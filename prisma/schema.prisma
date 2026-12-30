@@ -17,7 +17,8 @@ model Tenant {
   dailyAnswerCap Int      @default(100) @map("daily_answer_cap")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  users User[]
+  users     User[]
+  documents Document[]
 
   @@map("tenants")
 }
@@ -57,4 +58,67 @@ model RefreshToken {
   @@index([tenantId, userId])
   @@index([sessionId])
   @@map("refresh_tokens")
+}
+
+enum DocumentType {
+  pdf
+  text
+  markdown
+  csv
+
+  @@map("document_type")
+}
+
+enum DocumentStatus {
+  pending
+  processing
+  ready
+  failed
+
+  @@map("document_status")
+}
+
+/// An uploaded file and the state of its processing. The file itself is not kept.
+model Document {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String         @map("tenant_id") @db.Uuid
+  filename      String
+  type          DocumentType
+  contentHash   String         @map("content_hash")
+  pageCount     Int?           @map("page_count")
+  status        DocumentStatus @default(pending)
+  /// Why it failed, or why a waiting document is delayed. Shown to the owner.
+  error         String?
+  attempts      Int            @default(0)
+  lockedAt      DateTime?      @map("locked_at") @db.Timestamptz(3)
+  nextAttemptAt DateTime       @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  chunks DocumentChunk[]
+
+  @@unique([tenantId, contentHash])
+  @@unique([tenantId, id])
+  @@map("documents")
+}
+
+/// One searchable passage of a document.
+model DocumentChunk {
+  id             String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String                      @map("tenant_id") @db.Uuid
+  documentId     String                      @map("document_id") @db.Uuid
+  position       Int
+  /// Only a PDF has pages.
+  page           Int?
+  content        String
+  /// An estimate, see `countTokens`.
+  tokenCount     Int                         @map("token_count")
+  embedding      Unsupported("vector(768)")?
+  /// Set together with the embedding.
+  embeddingModel String?                     @map("embedding_model")
+
+  document Document @relation(fields: [tenantId, documentId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, documentId, position])
+  @@map("document_chunks")
 }
