@@ -10,6 +10,7 @@ API for a support agent that answers customers from a business's own documents a
 ## What works today
 
 - A business signs up, logs in, stays logged in and logs out.
+- Signup and login also work with a Google account, when `GOOGLE_CLIENT_ID` is set.
 - One business cannot see or change another's data. The database enforces it, not only the code.
 - Startup stops with a clear message when an environment variable is missing or wrong.
 - `GET /health` says whether the server process is running.
@@ -46,9 +47,10 @@ You need Node.js 24 and a free [Neon](https://neon.com) project. Docker is not n
 - **Tenant isolation:** every table has a row-level security policy. The API logs in to Postgres as `app_user`, which cannot bypass the policies, and names the tenant at the start of each transaction. Without a tenant, every table looks empty. A test fails if a new table has no policy.
 - **Passwords:** hashed with scrypt and a random salt.
 - **Login:** a 15-minute access token, plus a refresh token in a cookie that scripts cannot read. The refresh token changes on every use. Using an old one again ends the session.
-- **Guessing:** 10 login attempts per email, and 30 signup or login attempts per visitor and 300 per connecting address, in 15 minutes. The counters are in memory, so a restart clears them.
+- **Google:** the browser sends the ID token from Google's button, and the API checks its signature, audience, issuer, expiry and that Google verified the email. Accounts are matched by Google's account id, never by email. A password account is connected to Google only by its logged-in owner, and only when both emails are the same.
+- **Guessing:** 10 login attempts per email, and 30 signup, login or Google attempts per visitor and 300 per connecting address, in 15 minutes. The counters are in memory, so a restart clears them.
 
-Known limits: email addresses are not verified, there is no password reset, and signup reveals whether an email already has an account. After logout, an access token that was already issued works until it expires.
+Known limits: the email of a password account is verified only by connecting Google, so someone can sign up with an email that is not theirs. There is no password reset, a Google account cannot add a password later, and signup reveals whether an email already has an account. After logout, an access token that was already issued works until it expires.
 
 ## Changing the API
 

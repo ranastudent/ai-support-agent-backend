@@ -79,6 +79,31 @@ describe('tenant isolation', () => {
     await expect(move).rejects.toThrow(/row-level security/);
   });
 
+  it('can change only the two Google columns of a user, and only in its own tenant', async () => {
+    const all = await withTenant(app, a.tenantId, (tx) =>
+      tx.user.updateMany({ data: { emailVerified: true } }),
+    );
+    expect(all).toEqual({ count: 1 });
+    const other = await owner.user.findUniqueOrThrow({ where: { id: b.userId } });
+    expect(other.emailVerified).toBe(false);
+
+    for (const data of [
+      { email: `x-${crypto.randomUUID()}@example.com` },
+      { passwordHash: 'x' },
+      { tenantId: b.tenantId },
+    ]) {
+      const change = withTenant(app, a.tenantId, (tx) => tx.user.updateMany({ data }));
+      await expect(change).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  it('does not store a user without a way to log in', async () => {
+    const create = owner.user.create({
+      data: { tenantId: a.tenantId, email: `x-${crypto.randomUUID()}@example.com` },
+    });
+    await expect(create).rejects.toThrow(/users_password_or_google/);
+  });
+
   it('sees nothing when no tenant is set, also after another request used the connection', async () => {
     await withTenant(app, a.tenantId, (tx) => tx.user.count());
     expect(await app.user.count()).toBe(0);
@@ -89,6 +114,14 @@ describe('tenant isolation', () => {
     const find = (email: string) => app.$queryRaw<unknown[]>`SELECT * FROM find_login(${email})`;
     expect(await find(emailB)).toHaveLength(1);
     expect(await find('%')).toHaveLength(0);
+  });
+
+  it('finds a Google login only for the exact account', async () => {
+    const googleId = crypto.randomUUID();
+    await owner.user.update({ where: { id: b.userId }, data: { googleId } });
+    const find = (id: string) => app.$queryRaw<unknown[]>`SELECT * FROM find_google_login(${id})`;
+    expect(await find(googleId)).toEqual([{ user_id: b.userId, tenant_id: b.tenantId }]);
+    expect(await find('%')).toEqual([]);
   });
 
   // Fails when a later migration adds a table and forgets to protect it.

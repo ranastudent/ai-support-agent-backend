@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { createGoogleVerifier } from './auth/google.js';
 import { createAuthService } from './auth/service.js';
 import { createAccessTokens } from './auth/tokens.js';
 import { loadEnv, type Env } from './config/env.js';
@@ -34,6 +35,7 @@ const app = createApp({
   auth: {
     service: createAuthService(database),
     accessTokens: createAccessTokens(env.JWT_SECRET),
+    verifyGoogle: env.GOOGLE_CLIENT_ID ? createGoogleVerifier(env.GOOGLE_CLIENT_ID) : undefined,
     clientIpHeader: env.CLIENT_IP_HEADER,
     secureCookies: env.NODE_ENV === 'production',
   },
