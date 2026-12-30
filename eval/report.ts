@@ -15,9 +15,12 @@ const PRICES: Record<string, { input: number; output: number }> = {
 };
 const KINDS = ['direct', 'two passages', 'no answer', 'tool'] as const;
 
-const runs = readdirSync('eval/reports')
+const EARLIER = ['before-tuning', 'after-first-tuning'];
+const names = readdirSync('eval/reports')
   .filter((file) => file.endsWith('.json'))
-  .map((file) => readRun(file.replace(/\.json$/, '')))
+  .map((file) => file.replace(/\.json$/, ''));
+const runs = [...EARLIER, ...names.filter((name) => !EARLIER.includes(name))]
+  .map(readRun)
   .filter((run) => run !== null);
 const finished = runs.filter(({ answers }) => answers.every(({ review }) => review));
 
@@ -119,7 +122,9 @@ const table = labels.map(
 
 const report = `# Evaluation
 
-${QUESTIONS.length} questions about two invented businesses, asked on the live API. The questions are in \`eval/questions.ts\` and the documents in \`eval/documents\`. ${QUESTIONS.filter(({ held }) => held).length} questions were held back while the rules for the model were changed.
+${QUESTIONS.length} questions about two invented businesses, asked on the live API. The questions are in \`eval/questions.ts\` and the documents in \`eval/documents\`. ${QUESTIONS.filter(({ held }) => held).length} questions were held back: the rules for the model were not changed because of them.
+
+The two earlier runs used \`gemini-3.5-flash-lite\`. Each one led to changes in the rules and in the checks. The wrong reply to the held question D15 ("100 percent back") also showed that nothing compared percentages with the quotes. That gap was closed, so in later runs D15 is no longer an independent test.
 
 | | ${finished.map(({ name }) => name).join(' | ')} |
 | --- |${' --- |'.repeat(finished.length)}
@@ -129,7 +134,7 @@ ${table.join('\n')}
 
 **What the words mean:** a reply is correct when it answers what was asked, or takes the right step such as a form or a handover. It is grounded when the documents support everything it says about the business.
 
-**What this does not show:** the set is small, so a few points of difference between two runs can be chance. The documents are short: a business has about 10 passages, and the model sees 6 of them. The time is measured in the API on a free server. When the AI service gave no answer, the question was asked again, so the shares describe the replies that arrived.
+**What this does not show:** the set is small, so a few points of difference between two runs can be chance. The documents are short: one business has 9 passages and the other 5, and the model sees at most 6 of them. The time is measured in the API on a free server. When the AI service gave no answer, the question was asked again, so the shares describe the replies that arrived.
 
 ${finished.map(describe).join('\n\n')}
 `;
