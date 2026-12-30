@@ -3,7 +3,8 @@ import type { AnswerModel, Turn } from './answers.js';
 import { AiError } from './error.js';
 import { askGemini } from './gemini-request.js';
 
-const TIMEOUT_MS = 20_000;
+/** Most replies need 1 to 5 seconds. After this, another model is the better choice. */
+const TIMEOUT_MS = 12_000;
 const MAX_OUTPUT_TOKENS = 4_096;
 
 const replySchema = z.object({
