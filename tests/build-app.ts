@@ -1,5 +1,7 @@
 import type { AuthService } from '../src/auth/service.js';
 import { createAccessTokens } from '../src/auth/tokens.js';
+import type { ChannelService } from '../src/channels/service.js';
+import { createChannelSecrets } from '../src/channels/secrets.js';
 import type { ConversationService } from '../src/chat/conversations.js';
 import type { ChatService } from '../src/chat/service.js';
 import { createChatTokens } from '../src/chat/tokens.js';
@@ -14,6 +16,7 @@ import type { WidgetService } from '../src/widget/service.js';
 export const DASHBOARD = 'https://dashboard.example.com';
 const SECRET = 'a-secret-used-only-inside-the-tests';
 export const accessTokens = createAccessTokens(SECRET);
+export const channelSecrets = createChannelSecrets(SECRET);
 export const chatTokens = createChatTokens(SECRET);
 
 /** An app for tests. Without a `service`, any use of accounts fails loudly. */
@@ -33,6 +36,7 @@ export function buildApp({
     orders: {} as OrderService,
     tickets: {} as TicketService,
     usage: {} as UsageService,
+    channels: { service: {} as ChannelService, secrets: channelSecrets, wake: () => undefined },
     ...overrides,
   });
 }
