@@ -1,8 +1,12 @@
 import 'dotenv/config';
-import { createEmbeddings } from './ai/provider.js';
+import { createAiProvider } from './ai/provider.js';
 import { createGoogleVerifier } from './auth/google.js';
 import { createAuthService } from './auth/service.js';
 import { createAccessTokens } from './auth/tokens.js';
+import { createAgent } from './chat/agent.js';
+import { createSearch } from './chat/search.js';
+import { createChatService } from './chat/service.js';
+import { createChatTokens } from './chat/tokens.js';
 import { loadEnv, type Env } from './config/env.js';
 import { createDatabase } from './db/client.js';
 import { createRedis } from './db/redis.js';
@@ -11,6 +15,7 @@ import { createDocumentRunner } from './documents/runner.js';
 import { createDocumentService } from './documents/service.js';
 import { createApp } from './http/app.js';
 import { createLogger } from './lib/logger.js';
+import { createWidgetService } from './widget/service.js';
 
 function readEnvOrExit(): Env {
   try {
@@ -29,8 +34,9 @@ const logger = createLogger({
 const database = createDatabase(env.DATABASE_URL);
 const redis = createRedis(env.REDIS_URL, logger);
 
-const embeddings = createEmbeddings(env);
-const runner = embeddings && createDocumentRunner({ database, embeddings, logger });
+const ai = createAiProvider(env);
+const runner = ai && createDocumentRunner({ database, embeddings: ai.embeddings, logger });
+const agent = ai && createAgent(createSearch(database, ai.embeddings), ai.answers, logger);
 
 const app = createApp({
   logger,
@@ -49,6 +55,11 @@ const app = createApp({
   documents: {
     service: createDocumentService(database, extractPassages),
     wakeRunner: runner && runner.wake,
+  },
+  widgets: createWidgetService(database),
+  chat: {
+    service: createChatService(database, agent),
+    tokens: createChatTokens(env.JWT_SECRET),
   },
 });
 

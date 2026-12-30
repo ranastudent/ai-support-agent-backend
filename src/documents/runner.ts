@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Logger } from 'pino';
-import { EmbeddingError, type EmbeddingProvider } from '../ai/embeddings.js';
+import type { EmbeddingProvider } from '../ai/embeddings.js';
+import { AiError } from '../ai/error.js';
 import type { Database } from '../db/client.js';
 import { withTenant } from '../db/tenant.js';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -112,7 +113,7 @@ export function createDocumentRunner({
       if (signal.aborted) {
         // Hand it back, so that the next server does not have to wait for the claim to end.
         await update(job, { status: 'pending', lockedAt: null, nextAttemptAt: new Date() });
-      } else if (error instanceof EmbeddingError) {
+      } else if (error instanceof AiError) {
         await postpone(job, error, log);
       } else {
         throw error;
@@ -127,7 +128,7 @@ export function createDocumentRunner({
     nextRequestAt = Date.now() + (passages / passagesPerMinute) * 60_000;
   }
 
-  async function postpone(job: Job, error: EmbeddingError, log: Logger) {
+  async function postpone(job: Job, error: AiError, log: Logger) {
     const document = await withTenant(database, job.tenant_id, (tx) =>
       tx.document.findUnique({ where: { id: job.document_id } }),
     );

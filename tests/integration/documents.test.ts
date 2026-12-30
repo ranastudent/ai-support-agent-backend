@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EmbeddingError, type EmbeddingProvider } from '../../src/ai/embeddings.js';
+import type { EmbeddingProvider } from '../../src/ai/embeddings.js';
+import { AiError } from '../../src/ai/error.js';
 import { createFakeEmbeddings } from '../../src/ai/fake.js';
 import { createDatabase } from '../../src/db/client.js';
 import { withTenant } from '../../src/db/tenant.js';
@@ -27,7 +28,7 @@ let b: string;
 const createRunner = (firstDelayMs = 20) =>
   createDocumentRunner({
     database,
-    embeddings: { model: 'fake', embedDocuments },
+    embeddings: { ...fake, embedDocuments },
     logger: createLogger({ level: 'silent' }),
     passagesPerMinute: 1_000_000,
     firstDelayMs,
@@ -120,7 +121,7 @@ describe('processing', () => {
     embedDocuments.mockImplementationOnce(fake.embedDocuments).mockImplementationOnce(
       (_title, _texts, signal) =>
         new Promise((_resolve, reject) => {
-          signal.addEventListener('abort', () => reject(new EmbeddingError('stopped', true)));
+          signal.addEventListener('abort', () => reject(new AiError('stopped', true)));
         }),
     );
     await add(passages(45));
@@ -139,7 +140,7 @@ describe('processing', () => {
   });
 
   it('tries again by itself when the service is busy', async () => {
-    embedDocuments.mockRejectedValueOnce(new EmbeddingError('busy', true, 500));
+    embedDocuments.mockRejectedValueOnce(new AiError('busy', true, 500));
     await upload('a.txt', 'hello');
     await vi.waitFor(async () => expect((await list())[0]?.error).toMatch(/tried again/));
     const waitingSince = Date.now();
@@ -151,7 +152,7 @@ describe('processing', () => {
   });
 
   it('fails with a plain reason, and only then can be tried again by hand', async () => {
-    embedDocuments.mockRejectedValueOnce(new EmbeddingError('Gemini answered 403', false));
+    embedDocuments.mockRejectedValueOnce(new AiError('Gemini answered 403', false));
     const { id } = (await upload('a.txt', 'hello')).body as DocumentInfo;
     await waitForStatus('failed');
     expect((await list())[0]?.error).toMatch(/could not process/);
@@ -165,7 +166,7 @@ describe('processing', () => {
 
   it('tries for a little more than a day before it gives up', async () => {
     // The real delays, without waiting for them: each try is made due by hand.
-    embedDocuments.mockRejectedValue(new EmbeddingError('busy', true));
+    embedDocuments.mockRejectedValue(new AiError('busy', true));
     const { id } = await add('hello');
     const read = () => owner.document.findUniqueOrThrow({ where: { id } });
     let waitedMs = 0;
