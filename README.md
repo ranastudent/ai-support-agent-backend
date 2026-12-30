@@ -5,7 +5,7 @@ API for a support agent that answers customers from a business's own documents a
 **Status: phase 1 of 8.** The foundation works. Accounts, document upload and AI answers are not built yet.
 
 - Frontend: https://github.com/ranastudent/ai-support-agent-frontend
-- Live API: not deployed yet
+- Live API: https://ai-support-agent-api-21ay.onrender.com/health
 
 ## What works today
 
