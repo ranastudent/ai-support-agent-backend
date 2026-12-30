@@ -2,10 +2,45 @@
 
 API for a support agent that answers customers from a business's own documents and shows its sources.
 
-**Status: phase 5 of 8.** Businesses sign up, upload documents and put a chat on their website. It answers customers from those documents, shows its sources, checks orders, and opens a ticket for the team when it is not sure.
+**Status: complete.** Businesses sign up, upload documents and put a chat on their website. It answers customers from those documents, shows its sources, checks orders, and opens a ticket for the team when it is not sure.
 
 - Frontend: https://github.com/ranastudent/ai-support-agent-frontend
+- Try it: https://ai-support-agent-web.onrender.com/shop.html
 - Live API: https://ai-support-agent-api-21ay.onrender.com/health
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  W[Chat on a website] --> A
+  T[Telegram] -- webhook --> Q[(Saved messages)]
+  M[Messenger] -- webhook --> Q
+  Q --> A
+  O[Dashboard of the owner] --> API[Express API]
+  API --> D[(Postgres with pgvector)]
+  A[Agent] -- "1. closest passages of this business" --> D
+  A -- "2. rules, passages, question" --> G[Gemini]
+  G -- "3. calls one tool" --> C{Checks in code}
+  C -- "quote is real, numbers are proven" --> R[Answer with source]
+  C -- "refused" --> G
+  C -- "no proof" --> H[A person takes over]
+```
+
+## How well it answers
+
+50 questions in English, Bengali and Banglish about two invented businesses, asked on the live API on 2026-12-30:
+
+|                                               | `gemini-3.5-flash-lite` (used first) | `gemini-3.1-flash-lite` (backup) |
+| --------------------------------------------- | ------------------------------------ | -------------------------------- |
+| Correct                                       | 48 of 50 (96%)                       | 45 of 50 (90%)                   |
+| Handed over when the documents have no answer | 10 of 10                             | 7 of 10                          |
+| Grounded, of the replies that state facts     | 32 of 34 (94%)                       | 33 of 36 (92%)                   |
+| Median time                                   | 3.6 s                                | 3.0 s                            |
+| Cost per 1,000 replies, if it were paid       | $1.47                                | $1.01                            |
+
+Claude, the AI model that also helped to write this project, graded every reply next to the documents. No person has graded them. The set is small, and part of the rules was improved after the first runs (78%, then 90% correct). The target of 95% grounded replies was missed. The typical mistake: a product is sold only in one shop, and the agent still offers delivery. [The report](eval/reports/README.md) shows all replies, so you can judge them yourself.
+
+16 of 16 [prompt injection attacks](eval/reports/attacks.md) were stopped.
 
 ## What works today
 
@@ -80,7 +115,7 @@ Known limits: scanned PDFs are refused because there is no text recognition, and
 1. Emails and phone numbers in the message are hidden before anything goes to Gemini. Names and addresses are not recognised.
 2. The question becomes a vector, and the six closest passages of that business are loaded. A follow-up question is also searched together with the question before it.
 3. `gemini-3.5-flash-lite` gets fixed rules, the last eight messages, the passages and the new message. It can only reply by calling a tool: `submit_answer`, `hand_over`, `open_ticket` or `check_order_status`. When this model is busy or used up, `gemini-3.1-flash-lite` starts again from the beginning.
-4. An answer with facts needs at least one quote. The backend checks that every quote really stands in the passage it names. It also refuses a link, an email or a number of three or more digits that stands in none of the passages. A refused answer goes back to the model, which has three tries in total.
+4. An answer with facts needs at least one quote. The backend checks that every quote really stands in the passage it names. It also refuses a link or an email that stands in none of the passages, and a number of three or more digits that is neither in them nor calculated from the quoted prices. A percentage must be in the quotes. A reply that only says "we do not have this" becomes a handover. A refused answer goes back to the model, which has three tries in total.
 5. A person takes over when the documents do not contain the answer, the customer asks for one, no valid quote was given, Gemini does not answer, or the daily limit is reached. The text of a handover is written by hand, not by the model.
 
 This proves that a quote is real. It does not prove that the answer understands the quote correctly.
