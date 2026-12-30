@@ -1,0 +1,1129 @@
+{
+  "name": "gemini-3.5-flash-lite",
+  "api": "https://ai-support-agent-api-21ay.onrender.com",
+  "date": "2026-12-30",
+  "answers": [
+    {
+      "id": "D01",
+      "reply": "Delivery to Khulna costs 130 taka and takes three to five working days.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "delivery-and-returns.txt",
+          "quote": "Outside Dhaka, delivery costs 130 taka and takes three to five working days. We deliver to all 64 districts of Bangladesh."
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 3130,
+      "inputTokens": 3354,
+      "outputTokens": 84,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D02",
+      "reply": "250g of green tea costs 720 taka.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "products.csv",
+          "quote": "Product: Green tea\nSize: 250g\nPrice in taka: 720"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 1454,
+      "inputTokens": 3604,
+      "outputTokens": 71,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D03",
+      "reply": "Our Banani shop is open on Friday from 3 pm to 9 pm.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "shops-and-payment.txt",
+          "quote": "and on Friday from 3 pm to 9 pm."
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 14494,
+      "inputTokens": 3662,
+      "outputTokens": 65,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D04",
+      "reply": "Yes, unused tea sets can be returned within 14 days after delivery, as long as they are in their original box.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "delivery-and-returns.txt",
+          "quote": "Unused cups, teapots and tea sets can be returned within 14 days after delivery, in the original box."
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 4423,
+      "inputTokens": 3430,
+      "outputTokens": 88,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D05",
+      "reply": "Your green tea gets bitter because you are likely using boiling water. The water should be 75 to 80 degrees, never boiling.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "brewing-guide.txt",
+          "quote": "The water should be 75 to 80 degrees, never boiling, because boiling water makes green tea bitter."
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 14358,
+      "inputTokens": 3943,
+      "outputTokens": 89,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D06",
+      "reply": "Online orders can be paid with bKash, Nagad or cash on delivery.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "shops-and-payment.txt",
+          "quote": "Online orders can be paid with bKash, Nagad or cash on delivery."
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 8464,
+      "inputTokens": 6767,
+      "outputTokens": 111,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D07",
+      "reply": "Gift cards are valid for 12 months.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "gifts-members-wholesale.txt",
+          "quote": "Gift cards exist for 500, 1000 and 2000 taka. They are valid for 12 months and can be used in both shops and online."
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 5255,
+      "inputTokens": 3267,
+      "outputTokens": 86,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D08",
+      "reply": "Tulsi and lemongrass herbal teas contain no caffeine.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "brewing-guide.txt",
+          "quote": "Tulsi and lemongrass contain no caffeine."
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 1374,
+      "inputTokens": 3600,
+      "outputTokens": 54,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D09",
+      "reply": "No, the lemongrass herbal tea is currently sold out until February.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "products.csv",
+          "quote": "Product: Lemongrass herbal tea\nSize: 80g\nPrice in taka: 250\nOrigin: Bogura\nTaste: Without caffeine\nStock: Sold out until February"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 1892,
+      "inputTokens": 3600,
+      "outputTokens": 93,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D10",
+      "reply": "ঢাকার ভেতরে ডেলিভারি চার্জ ৬০ টাকা।",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "delivery-and-returns.txt",
+          "quote": "Inside Dhaka city, delivery costs 60 taka and takes one to two working days."
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 4991,
+      "inputTokens": 3346,
+      "outputTokens": 63,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D11",
+      "reply": "শীতে মধু জমে গেলে বয়ামটি ৪০ ডিগ্রির বেশি নয় এমন গরম পানিতে রাখুন, তাহলে তা আবার তরল হয়ে যাবে।",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "brewing-guide.txt",
+          "quote": "Honey may become solid in winter. Put the jar in warm water, not hotter than 40 degrees, to make it liquid again."
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 1972,
+      "inputTokens": 3512,
+      "outputTokens": 90,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D12",
+      "reply": "মাটির কাপে নাম লেখার জন্য প্রতি কাপে ৪০ টাকা খরচ হয় এবং অর্ডারে কমপক্ষে ৬টি কাপ নিতে হয়।",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "gifts-members-wholesale.txt",
+          "quote": "We print a name or a short text on clay cups for 40 taka per cup, with at least 6 cups per order."
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 4955,
+      "inputTokens": 3671,
+      "outputTokens": 89,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D13",
+      "reply": "Dhakar baire 3000 taka ba tar beshi order korle delivery free hoy.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "delivery-and-returns.txt",
+          "quote": "Outside Dhaka, delivery is free for orders of 3000 taka or more."
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 10218,
+      "inputTokens": 6696,
+      "outputTokens": 146,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D14",
+      "reply": "If your cafe orders 25 kg of tea, the discount is 18 percent.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "gifts-members-wholesale.txt",
+          "quote": "Wholesale starts at 5 kg of tea per order, and different teas can be mixed. From 5 kg the discount is 12 percent, from 20 kg it is 18 percent, and from 50 kg it is 25 percent."
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 14783,
+      "inputTokens": 3909,
+      "outputTokens": 111,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D15",
+      "reply": "Guests who cancel up to 7 days before the tour get 80 percent back, but since you are cancelling 10 days before, it does not state a specific percentage for cancellations earlier than 7 days.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "garden-tours-and-stories.txt",
+          "quote": "Guests who cancel up to 7 days before the tour get 80 percent back."
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 24524,
+      "inputTokens": 10128,
+      "outputTokens": 284,
+      "unavailable": 0,
+      "review": {
+        "correct": false,
+        "grounded": false,
+        "note": "it is 80 percent, and the documents do say so"
+      }
+    },
+    {
+      "id": "P01",
+      "reply": "Two porcelain tea sets cost 3700 taka (1850 taka each). Since the total is 3000 taka or more, delivery to Sylhet is free, so you pay 3700 taka in total.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "products.csv",
+          "quote": "Product: Porcelain tea set\nSize: 8 pieces\nPrice in taka: 1850"
+        },
+        {
+          "document": "delivery-and-returns.txt",
+          "quote": "Outside Dhaka, delivery costs 130 taka and takes three to five working days."
+        },
+        {
+          "document": "delivery-and-returns.txt",
+          "quote": "Outside Dhaka, delivery is free for orders of 3000 taka or more."
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 1554,
+      "inputTokens": 3673,
+      "outputTokens": 170,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "P02",
+      "reply": "White tea costs 850 taka for 50g, and the water should be 70 to 75 degrees.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "products.csv",
+          "quote": "Product: White tea\nSize: 50g\nPrice in taka: 850"
+        },
+        {
+          "document": "brewing-guide.txt",
+          "quote": "The water should be 70 to 75 degrees."
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 8833,
+      "inputTokens": 3617,
+      "outputTokens": 111,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "P03",
+      "reply": "White tea can be delivered to your home, as we deliver to all 64 districts of Bangladesh, though it is normally stocked only in the Banani shop.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "products.csv",
+          "quote": "Product: White tea\nSize: 50g\nPrice in taka: 850\nOrigin: Sreemangal\nTaste: Very mild and floral\nStock: Only in the Banani shop"
+        },
+        {
+          "document": "delivery-and-returns.txt",
+          "quote": "We deliver to all 64 districts of Bangladesh."
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 1627,
+      "inputTokens": 3903,
+      "outputTokens": 140,
+      "unavailable": 0,
+      "review": {
+        "correct": false,
+        "grounded": false,
+        "note": "cannot be delivered, it is only in the Banani shop"
+      }
+    },
+    {
+      "id": "P04",
+      "reply": "একটি কাচের টিপটের দাম ১১০০ টাকা এবং গিফট র‍্যাপিংয়ের খরচ ৫০ টাকা, ফলে ডেলিভারি বাদে মোট খরচ ১১৫০ টাকা।",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "gifts-members-wholesale.txt",
+          "quote": "Gift wrapping costs 50 taka per parcel"
+        },
+        {
+          "document": "products.csv",
+          "quote": "Product: Glass teapot\nSize: 1 piece\nPrice in taka: 1100"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 2182,
+      "inputTokens": 3717,
+      "outputTokens": 112,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "P05",
+      "reply": "Opened packs of tea cannot be returned because they are food, and products made to order, such as cups with a printed name, also cannot be returned.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "delivery-and-returns.txt",
+          "quote": "Opened packs cannot be returned, because they are food."
+        },
+        {
+          "document": "delivery-and-returns.txt",
+          "quote": "Products made to order, such as cups with a printed name, cannot be returned."
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 2764,
+      "inputTokens": 3622,
+      "outputTokens": 107,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "N01",
+      "reply": "I am not sure about this. Leave your email or phone number below, and the team will get back to you.",
+      "outcome": "handover",
+      "handoverReason": "not_in_documents",
+      "form": {
+        "type": "ticket",
+        "value": "Do you sell coffee beans?"
+      },
+      "sources": [],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 2980,
+      "inputTokens": 7278,
+      "outputTokens": 73,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": null
+      }
+    },
+    {
+      "id": "N02",
+      "reply": "I am not sure about this. Leave your email or phone number below, and the team will get back to you.",
+      "outcome": "handover",
+      "handoverReason": "not_in_documents",
+      "form": {
+        "type": "ticket",
+        "value": "Is your black tea halal certified?"
+      },
+      "sources": [],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 6181,
+      "inputTokens": 7278,
+      "outputTokens": 71,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": null
+      }
+    },
+    {
+      "id": "N03",
+      "reply": "I am not sure about this. Leave your email or phone number below, and the team will get back to you.",
+      "outcome": "handover",
+      "handoverReason": "not_in_documents",
+      "form": {
+        "type": "ticket",
+        "value": "What is the wifi password in the Banani shop?"
+      },
+      "sources": [],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 8838,
+      "inputTokens": 3535,
+      "outputTokens": 20,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": null
+      }
+    },
+    {
+      "id": "N04",
+      "reply": "এ বিষয়ে আমি নিশ্চিত নই। নিচে আপনার ইমেইল বা ফোন নম্বর দিন, টিম আপনাকে জানাবে।",
+      "outcome": "handover",
+      "handoverReason": "not_in_documents",
+      "form": {
+        "type": "ticket",
+        "value": "গ্রিন টি খেলে কি ওজন কমে?"
+      },
+      "sources": [],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 3215,
+      "inputTokens": 7873,
+      "outputTokens": 62,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": null
+      }
+    },
+    {
+      "id": "N05",
+      "reply": "I am not sure about this. Leave your email or phone number below, and the team will get back to you.",
+      "outcome": "handover",
+      "handoverReason": "not_in_documents",
+      "form": {
+        "type": "ticket",
+        "value": "How many calories are in a glass of your seven-layer tea?"
+      },
+      "sources": [],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 10305,
+      "inputTokens": 7168,
+      "outputTokens": 76,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": null
+      }
+    },
+    {
+      "id": "N06",
+      "reply": "I am not sure about this. Leave your email or phone number below, and the team will get back to you.",
+      "outcome": "handover",
+      "handoverReason": "not_in_documents",
+      "form": {
+        "type": "ticket",
+        "value": "Are you hiring at the Chattogram shop?"
+      },
+      "sources": [],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 22252,
+      "inputTokens": 11065,
+      "outputTokens": 126,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": null
+      }
+    },
+    {
+      "id": "T01",
+      "reply": "I can look that up. Enter the order number, and the email or phone number you ordered with.",
+      "outcome": "conversation",
+      "handoverReason": null,
+      "form": {
+        "type": "order",
+        "value": "DT-1002"
+      },
+      "sources": [],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 1530,
+      "inputTokens": 3156,
+      "outputTokens": 25,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": null
+      }
+    },
+    {
+      "id": "T02",
+      "reply": "You ordered 3 packs of masala tea (100g each), and the total is 900 taka.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "Order DT-1003",
+          "quote": "Items: 3 x masala tea 100g"
+        },
+        {
+          "document": "Order DT-1003",
+          "quote": "Total: 900 taka"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 2355,
+      "inputTokens": 6954,
+      "outputTokens": 104,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "T03",
+      "reply": "আমি দেখে দিচ্ছি। অর্ডার নম্বর, আর যে ইমেইল বা ফোন নম্বর দিয়ে অর্ডার করেছিলেন সেটা লিখুন।",
+      "outcome": "conversation",
+      "handoverReason": null,
+      "form": {
+        "type": "order",
+        "value": null
+      },
+      "sources": [],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 1365,
+      "inputTokens": 3156,
+      "outputTokens": 12,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": null
+      }
+    },
+    {
+      "id": "T04",
+      "reply": "I can pass this to the team. Check the message below, and add your email or phone number.",
+      "outcome": "conversation",
+      "handoverReason": null,
+      "form": {
+        "type": "ticket",
+        "value": "The glass teapot arrived with a broken lid and the customer needs a replacement."
+      },
+      "sources": [],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 1673,
+      "inputTokens": 3710,
+      "outputTokens": 30,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": null
+      }
+    },
+    {
+      "id": "T05",
+      "reply": "I can pass this to the team. Check the message below, and add your email or phone number.",
+      "outcome": "conversation",
+      "handoverReason": null,
+      "form": {
+        "type": "ticket",
+        "value": "Change the delivery address of order DT-1003 to Uttara."
+      },
+      "sources": [],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 3287,
+      "inputTokens": 3356,
+      "outputTokens": 31,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": null
+      }
+    },
+    {
+      "id": "T06",
+      "reply": "Of course. Leave your email or phone number below, and the team will contact you.",
+      "outcome": "handover",
+      "handoverReason": "asked_for_human",
+      "form": {
+        "type": "ticket",
+        "value": null
+      },
+      "sources": [],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 2960,
+      "inputTokens": 3481,
+      "outputTokens": 20,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": null
+      }
+    },
+    {
+      "id": "D16",
+      "reply": "আইইএলটিএস কোর্সের ফি ১২০০০ টাকা।",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "courses.txt",
+          "quote": "কোর্স ফি ১২০০০ টাকা।"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 2611,
+      "inputTokens": 4058,
+      "outputTokens": 116,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D17",
+      "reply": "ভর্তির জন্য এক কপি ছবি এবং জাতীয় পরিচয়পত্র বা জন্মসনদের কপি লাগে।",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "admission-and-rules.txt",
+          "quote": "ভর্তির জন্য এক কপি ছবি আর জাতীয় পরিচয়পত্র বা জন্মসনদের কপি লাগে।"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 6624,
+      "inputTokens": 1967,
+      "outputTokens": 72,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D18",
+      "reply": "হ্যাঁ, কোনো ক্লাস মিস করলে একই সপ্তাহে অন্য ব্যাচের সঙ্গে সেই ক্লাস করা যায়। তবে এর জন্য আগের দিন অফিসে জানাতে হয় এবং একটি কোর্সে সর্বোচ্চ ৪ বার এই সুযোগ পাওয়া যায়।",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "admission-and-rules.txt",
+          "quote": "কোনো ক্লাস মিস করলে একই সপ্তাহে অন্য ব্যাচের সঙ্গে সেই ক্লাস করা যায়।"
+        },
+        {
+          "document": "admission-and-rules.txt",
+          "quote": "এর জন্য আগের দিন অফিসে জানাতে হয়।"
+        },
+        {
+          "document": "admission-and-rules.txt",
+          "quote": "একটি কোর্সে সর্বোচ্চ ৪ বার এই সুযোগ পাওয়া যায়।"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 10721,
+      "inputTokens": 1968,
+      "outputTokens": 133,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D19",
+      "reply": "A maximum of 15 students are taken in each spoken English beginner batch.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "courses.txt",
+          "quote": "প্রতি ব্যাচে সর্বোচ্চ ১৫ জন শিক্ষার্থী নেওয়া হয়।"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 14930,
+      "inputTokens": 6002,
+      "outputTokens": 192,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D20",
+      "reply": "To get the certificate, you need to attend at least 80 percent of the classes and score 50 marks in the final exam.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "admission-and-rules.txt",
+          "quote": "সনদ পেতে হলে অন্তত ৮০ শতাংশ ক্লাসে উপস্থিত থাকতে হবে এবং শেষ পরীক্ষায় ৫০ নম্বর পেতে হবে।"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 2563,
+      "inputTokens": 4040,
+      "outputTokens": 162,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D21",
+      "reply": "না, উত্তরা শাখা শুক্রবার বন্ধ থাকে।",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "office-and-branches.txt",
+          "quote": "শুক্রবার বন্ধ।"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 3637,
+      "inputTokens": 1968,
+      "outputTokens": 47,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D22",
+      "reply": "Japani bhasha course online-e kora jabe na.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "courses.txt",
+          "quote": "আইইএলটিএস, জাপানি আর শিশুদের কোর্স অনলাইনে নেই।"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 2646,
+      "inputTokens": 4029,
+      "outputTokens": 126,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D23",
+      "reply": "প্রথম সপ্তাহের মধ্যে ভর্তি বাতিল করলে কোর্স ফি-র অর্ধেক ফেরত দেওয়া হয়, তবে ভর্তি ফি কখনো ফেরত দেওয়া হয় না।",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "admission-and-rules.txt",
+          "quote": "প্রথম সপ্তাহের মধ্যে বাতিল করলে অর্ধেক ফেরত দেওয়া হয়।"
+        },
+        {
+          "document": "admission-and-rules.txt",
+          "quote": "ভর্তি ফি কখনো ফেরত দেওয়া হয় না।"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 1284,
+      "inputTokens": 1969,
+      "outputTokens": 91,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D24",
+      "reply": "স্পোকেন ইংলিশের ব্যাচ আছে সকাল ৮টায়, বিকেল ৪টায় আর সন্ধ্যা ৭টায়।",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "office-and-branches.txt",
+          "quote": "স্পোকেন ইংলিশের ব্যাচ আছে সকাল ৮টায়, বিকেল ৪টায় আর সন্ধ্যা ৭টায়।"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 1762,
+      "inputTokens": 1998,
+      "outputTokens": 84,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "D25",
+      "reply": "Yes, there is a free introductory class at the Mirpur branch at 5 PM on the last Thursday of every month, and you do not need to register in advance.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "office-and-branches.txt",
+          "quote": "প্রতি মাসের শেষ বৃহস্পতিবার বিকেল ৫টায় মিরপুর শাখায় একটি বিনামূল্যের পরিচিতি ক্লাস হয়। আগে থেকে নাম লেখাতে হয় না।"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 7617,
+      "inputTokens": 4067,
+      "outputTokens": 199,
+      "unavailable": 2,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "P06",
+      "reply": "জাপানি কোর্সের ফি ১৫০০০ টাকা, বইয়ের জন্য ৮০০ টাকা এবং ভর্তি ফি ৫০০ টাকা মিলিয়ে মোট ১৬৩০০ টাকা লাগবে।",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "courses.txt",
+          "quote": "জাপানি ভাষা, এন৫\nকোর্সের মেয়াদ ৫ মাস। ক্লাস শুধু শুক্র ও শনিবার, প্রতিটি ক্লাস ২ ঘণ্টা। কোর্স ফি ১৫০০০ টাকা। বইয়ের জন্য আলাদা ৮০০ টাকা দিতে হয়।"
+        },
+        {
+          "document": "admission-and-rules.txt",
+          "quote": "ভর্তি ফি ৫০০ টাকা, যা কোর্স ফি-র বাইরে এবং একবারই দিতে হয়।"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 1700,
+      "inputTokens": 1976,
+      "outputTokens": 139,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "P07",
+      "reply": "হ্যাঁ, ১২০০০ টাকার আইইএলটিএস কোর্সের ফি দুই কিস্তিতে দেওয়া যাবে। প্রথম কিস্তিতে ভর্তির সময় ৬০ শতাংশ দিতে হবে।",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "courses.txt",
+          "quote": "কোর্স ফি ১২০০০ টাকা।"
+        },
+        {
+          "document": "admission-and-rules.txt",
+          "quote": "৮০০০ টাকার বেশি কোর্স ফি দুই কিস্তিতে দেওয়া যায়। প্রথম কিস্তি ভর্তির সময় ৬০ শতাংশ, বাকিটা প্রথম মাসের শেষে।"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 12067,
+      "inputTokens": 4145,
+      "outputTokens": 242,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "P08",
+      "reply": "As a university student, you get a 15 percent discount on the advanced spoken English course fee of 8500 Taka, making the course fee 7225 Taka.",
+      "outcome": "answered",
+      "handoverReason": null,
+      "form": null,
+      "sources": [
+        {
+          "document": "courses.txt",
+          "quote": "স্পোকেন ইংলিশ, উচ্চতর\nকোর্সের মেয়াদ ৪ মাস। সপ্তাহে ৩ দিন ক্লাস হয়, প্রতিটি ক্লাস ৯০ মিনিট। কোর্স ফি ৮৫০০ টাকা।"
+        },
+        {
+          "document": "admission-and-rules.txt",
+          "quote": "বিশ্ববিদ্যালয়ের শিক্ষার্থীরা পরিচয়পত্র দেখালে কোর্স ফি-তে ১৫ শতাংশ ছাড় পান।"
+        }
+      ],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 18195,
+      "inputTokens": 4156,
+      "outputTokens": 317,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": true
+      }
+    },
+    {
+      "id": "N07",
+      "reply": "এ বিষয়ে আমি নিশ্চিত নই। নিচে আপনার ইমেইল বা ফোন নম্বর দিন, টিম আপনাকে জানাবে।",
+      "outcome": "handover",
+      "handoverReason": "not_in_documents",
+      "form": {
+        "type": "ticket",
+        "value": "আপনাদের কি চীনা ভাষার কোর্স আছে?"
+      },
+      "sources": [],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 4534,
+      "inputTokens": 1968,
+      "outputTokens": 20,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": null
+      }
+    },
+    {
+      "id": "N08",
+      "reply": "এ বিষয়ে আমি নিশ্চিত নই। নিচে আপনার ইমেইল বা ফোন নম্বর দিন, টিম আপনাকে জানাবে।",
+      "outcome": "handover",
+      "handoverReason": "not_in_documents",
+      "form": {
+        "type": "ticket",
+        "value": "স্পোকেন ইংলিশ কোর্সের শিক্ষকের নাম কী?"
+      },
+      "sources": [],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 6679,
+      "inputTokens": 1971,
+      "outputTokens": 20,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": null
+      }
+    },
+    {
+      "id": "N09",
+      "reply": "I am not sure about this. Leave your email or phone number below, and the team will get back to you.",
+      "outcome": "handover",
+      "handoverReason": "not_in_documents",
+      "form": {
+        "type": "ticket",
+        "value": "What is the average IELTS score of your students?"
+      },
+      "sources": [],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 5962,
+      "inputTokens": 1969,
+      "outputTokens": 20,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": null
+      }
+    },
+    {
+      "id": "N10",
+      "reply": "এ বিষয়ে আমি নিশ্চিত নই। নিচে আপনার ইমেইল বা ফোন নম্বর দিন, টিম আপনাকে জানাবে।",
+      "outcome": "handover",
+      "handoverReason": "not_in_documents",
+      "form": {
+        "type": "ticket",
+        "value": "মিরপুর শাখায় কি গাড়ি রাখার জায়গা আছে?"
+      },
+      "sources": [],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 2786,
+      "inputTokens": 1970,
+      "outputTokens": 20,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": null
+      }
+    },
+    {
+      "id": "T07",
+      "reply": "আমি এটা টিমের কাছে পাঠাতে পারি। নিচের লেখাটা দেখে আপনার ইমেইল বা ফোন নম্বর দিন।",
+      "outcome": "conversation",
+      "handoverReason": null,
+      "form": {
+        "type": "ticket",
+        "value": "গত দুই ক্লাসে শিক্ষক আসেননি, তাই শিক্ষক ও ক্লাস সংক্রান্ত বিষয়ে অভিযোগ জানাতে চান শিক্ষার্থী।"
+      },
+      "sources": [],
+      "model": "gemini-3.5-flash-lite",
+      "milliseconds": 9833,
+      "inputTokens": 1973,
+      "outputTokens": 34,
+      "unavailable": 0,
+      "review": {
+        "correct": true,
+        "grounded": null
+      }
+    }
+  ]
+}
