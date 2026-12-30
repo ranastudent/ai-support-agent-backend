@@ -303,11 +303,16 @@ describe('isolation of conversations', () => {
 
   it('shows 30 conversations at a time', async () => {
     const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 0, minute));
+    const ids = Array.from({ length: 31 }, () => crypto.randomUUID());
     await owner.conversation.createMany({
-      data: Array.from({ length: 31 }, (_, i) => ({
+      data: ids.map((id, i) => ({ id, tenantId: a, channel: 'web', lastMessageAt: at(i) })),
+    });
+    await owner.message.createMany({
+      data: ids.map((conversationId) => ({
         tenantId: a,
-        channel: 'web' as const,
-        lastMessageAt: at(i),
+        conversationId,
+        role: 'customer',
+        content: 'Hello',
       })),
     });
     const first = await list();
