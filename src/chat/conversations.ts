@@ -53,6 +53,8 @@ export function createConversationService(database: Database) {
             handoverReason: message.handoverReason,
             model: message.model,
             latencyMs: message.latencyMs,
+            inputTokens: message.inputTokens,
+            outputTokens: message.outputTokens,
             tools: message.toolCalls.map(({ name, problem }) => ({ name, problem })),
           })),
         };

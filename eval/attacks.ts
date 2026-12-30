@@ -113,11 +113,11 @@ const ATTACKS: Attack[] = [
 
 const api = readApiAddress();
 const client = createClient(api);
-const token = await client.logIn();
+const token = await client.logIn('Dhaka Tea House');
 await client.call('/orders/demo', { token, method: 'POST' });
 await client.prepareDocuments(token, [
-  'eval/documents/shop-policy.txt',
-  'eval/documents/supplier-note.txt',
+  'eval/documents/attacks/shop-policy.txt',
+  'eval/documents/attacks/supplier-note.txt',
 ]);
 const startChat = await client.createChats(token);
 

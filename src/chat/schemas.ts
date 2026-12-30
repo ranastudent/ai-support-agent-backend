@@ -96,6 +96,8 @@ export const conversationDetailSchema = conversationSchema.extend({
         .nullable(),
       model: z.string().nullable(),
       latencyMs: z.number().int().nullable(),
+      inputTokens: z.number().int().nullable(),
+      outputTokens: z.number().int().nullable(),
       tools: z
         .array(z.object({ name: z.string(), problem: z.string().nullable() }))
         .describe('Tools the model used, and answers that the checks refused'),
