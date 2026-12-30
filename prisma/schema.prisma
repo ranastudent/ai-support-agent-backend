@@ -17,8 +17,10 @@ model Tenant {
   dailyAnswerCap Int      @default(100) @map("daily_answer_cap")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  users     User[]
-  documents Document[]
+  users         User[]
+  documents     Document[]
+  widget        Widget?
+  conversations Conversation[]
 
   @@map("tenants")
 }
@@ -122,4 +124,124 @@ model DocumentChunk {
 
   @@unique([tenantId, documentId, position])
   @@map("document_chunks")
+}
+
+/// The chat widget of a business. It is created when the owner opens its settings.
+model Widget {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String   @unique @map("tenant_id") @db.Uuid
+  /// Stands in the script tag on the website of the business. Public, not a secret.
+  publicKey      String   @unique @map("public_key")
+  title          String
+  welcomeMessage String   @map("welcome_message")
+  color          String
+  /// Websites that may show the widget. Empty means every website.
+  allowedOrigins String[] @default([]) @map("allowed_origins")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("widgets")
+}
+
+enum Channel {
+  web
+  telegram
+  messenger
+
+  @@map("channel")
+}
+
+enum ConversationStatus {
+  open
+  needs_human
+  closed
+
+  @@map("conversation_status")
+}
+
+/// The chat of one customer. It is created with the first message.
+model Conversation {
+  id            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String             @map("tenant_id") @db.Uuid
+  channel       Channel
+  status        ConversationStatus @default(open)
+  lastMessageAt DateTime           @default(now()) @map("last_message_at") @db.Timestamptz(3)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, lastMessageAt])
+  @@map("conversations")
+}
+
+enum MessageRole {
+  customer
+  agent
+
+  @@map("message_role")
+}
+
+/// What kind of reply the agent gave.
+enum Outcome {
+  /// Facts, each with a checked quote.
+  answered
+  /// A greeting, thanks or a question back. No facts.
+  conversation
+  handover
+
+  @@map("outcome")
+}
+
+enum HandoverReason {
+  not_in_documents
+  asked_for_human
+  /// The model gave no quote, or one that is not in the documents.
+  not_supported
+  ai_unavailable
+
+  @@map("handover_reason")
+}
+
+model Message {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String          @map("tenant_id") @db.Uuid
+  conversationId String          @map("conversation_id") @db.Uuid
+  role           MessageRole
+  content        String
+  /// The rest is set only for the agent.
+  outcome        Outcome?
+  handoverReason HandoverReason? @map("handover_reason")
+  model          String?
+  inputTokens    Int?            @map("input_tokens")
+  outputTokens   Int?            @map("output_tokens")
+  latencyMs      Int?            @map("latency_ms")
+  /// Of the closest passage, from 0 to 1. Used to tune the search.
+  topSimilarity  Float?          @map("top_similarity")
+  createdAt      DateTime        @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
+
+  conversation Conversation    @relation(fields: [tenantId, conversationId], references: [tenantId, id], onDelete: Cascade)
+  sources      MessageSource[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, conversationId, createdAt])
+  @@map("messages")
+}
+
+/// A quote below an answer. It is a copy, so it stays when the document is deleted.
+model MessageSource {
+  id           String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String @map("tenant_id") @db.Uuid
+  messageId    String @map("message_id") @db.Uuid
+  position     Int
+  documentName String @map("document_name")
+  page         Int?
+  quotedText   String @map("quoted_text")
+
+  message Message @relation(fields: [tenantId, messageId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, messageId, position])
+  @@map("message_sources")
 }

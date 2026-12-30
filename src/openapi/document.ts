@@ -7,10 +7,21 @@ import {
   sessionSchema,
   signupSchema,
 } from '../auth/schemas.js';
+import {
+  changeConversationSchema,
+  chatSchema,
+  chatStartedSchema,
+  conversationDetailSchema,
+  conversationListSchema,
+  sendMessageSchema,
+  sentMessageSchema,
+  startChatSchema,
+} from '../chat/schemas.js';
 import { unusableFileCodes } from '../documents/problems.js';
 import { documentListSchema, documentSchema } from '../documents/schemas.js';
 import { errorSchema } from '../http/errors.js';
 import { healthSchema, statusSchema } from '../http/status.js';
+import { changeWidgetSchema, widgetSettingsSchema } from '../widget/schemas.js';
 
 function toBody(schema: z.ZodType, io: 'input' | 'output') {
   const body = z.toJSONSchema(schema, { io });
@@ -26,7 +37,8 @@ const input = (schema: z.ZodType) => ({ required: true, content: toBody(schema, 
 const error = (description: string) => json(errorSchema, description);
 
 const accessToken = [{ accessToken: [] }];
-const documentId = {
+const chatToken = [{ chatToken: [] }];
+const pathId = {
   name: 'id',
   in: 'path',
   required: true,
@@ -185,7 +197,7 @@ export const openApiDocument = {
         operationId: 'deleteDocument',
         summary: 'Delete a document and its text',
         security: accessToken,
-        parameters: [documentId],
+        parameters: [pathId],
         responses: {
           204: { description: 'Deleted' },
           401: error('Not logged in'),
@@ -198,7 +210,7 @@ export const openApiDocument = {
         operationId: 'retryDocument',
         summary: 'Try a failed document again',
         security: accessToken,
-        parameters: [documentId],
+        parameters: [pathId],
         responses: {
           200: json(documentSchema, 'It is waiting again'),
           401: error('Not logged in'),
@@ -208,10 +220,116 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/v1/widget-settings': {
+      get: {
+        operationId: 'getWidgetSettings',
+        summary: 'The chat widget of the business. It is created on the first request.',
+        security: accessToken,
+        responses: {
+          200: json(widgetSettingsSchema, 'The settings'),
+          401: error('Not logged in'),
+        },
+      },
+      put: {
+        operationId: 'changeWidgetSettings',
+        summary: 'Change the chat widget',
+        security: accessToken,
+        requestBody: input(changeWidgetSchema),
+        responses: {
+          200: json(widgetSettingsSchema, 'The new settings'),
+          400: error('A field is missing or wrong'),
+          401: error('Not logged in'),
+        },
+      },
+    },
+    '/api/v1/conversations': {
+      get: {
+        operationId: 'listConversations',
+        summary: 'Conversations with customers, newest first, 30 at a time',
+        security: accessToken,
+        parameters: [
+          {
+            name: 'status',
+            in: 'query',
+            schema: { type: 'string', enum: ['open', 'needs_human', 'closed'] },
+          },
+          { name: 'before', in: 'query', schema: { type: 'string', format: 'date-time' } },
+        ],
+        responses: {
+          200: json(conversationListSchema, 'The conversations'),
+          400: error('A filter is wrong'),
+          401: error('Not logged in'),
+        },
+      },
+    },
+    '/api/v1/conversations/{id}': {
+      get: {
+        operationId: 'getConversation',
+        summary: 'One conversation with its messages and sources',
+        security: accessToken,
+        parameters: [pathId],
+        responses: {
+          200: json(conversationDetailSchema, 'The conversation'),
+          401: error('Not logged in'),
+          404: error('`conversation_not_found`'),
+        },
+      },
+      patch: {
+        operationId: 'changeConversation',
+        summary: 'Close a conversation or open it again',
+        security: accessToken,
+        parameters: [pathId],
+        requestBody: input(changeConversationSchema),
+        responses: {
+          204: { description: 'Changed' },
+          400: error('The status is wrong'),
+          401: error('Not logged in'),
+          404: error('`conversation_not_found`'),
+        },
+      },
+    },
+    '/api/v1/chat': {
+      post: {
+        operationId: 'startChat',
+        summary: 'Start a chat with the public key of a widget',
+        requestBody: input(startChatSchema),
+        responses: {
+          201: json(chatStartedSchema, 'A token for one conversation, and the look of the widget'),
+          400: error('A field is missing or wrong'),
+          403: error('`website_not_allowed`'),
+          404: error('`widget_not_found`'),
+          429: error('Too many attempts'),
+          451: error('`region_unavailable`: the free AI plan may not be used there'),
+        },
+      },
+    },
+    '/api/v1/chat/messages': {
+      get: {
+        operationId: 'getChat',
+        summary: 'The messages of this chat',
+        security: chatToken,
+        responses: { 200: json(chatSchema, 'The chat'), 401: error('`chat_expired`') },
+      },
+      post: {
+        operationId: 'sendMessage',
+        summary: 'Send a message and wait for the answer. This can take up to a minute.',
+        security: chatToken,
+        requestBody: input(sendMessageSchema),
+        responses: {
+          201: json(sentMessageSchema, 'The answer'),
+          400: error('The message is empty or too long'),
+          401: error('`chat_expired`'),
+          409: error('`still_answering`'),
+          429: error('Too many messages'),
+          503: error('`chat_unavailable`'),
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
       accessToken: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+      chatToken: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
       refreshCookie: { type: 'apiKey', in: 'cookie', name: 'refresh_token' },
     },
   },

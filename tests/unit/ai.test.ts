@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createGeminiEmbeddings } from '../../src/ai/gemini.js';
-import { createEmbeddings } from '../../src/ai/provider.js';
+import type { Turn } from '../../src/ai/answers.js';
+import { createGeminiAnswers } from '../../src/ai/gemini-answers.js';
+import { createGeminiEmbeddings } from '../../src/ai/gemini-embeddings.js';
+import { createAiProvider } from '../../src/ai/provider.js';
 
 const { signal } = new AbortController();
 const vector = (value: number) => ({ values: Array<number>(768).fill(value) });
@@ -70,19 +72,72 @@ describe('Gemini embeddings', () => {
   });
 });
 
-describe('createEmbeddings', () => {
+describe('Gemini answers', () => {
+  const tools = [{ name: 'hand_over', description: 'd', parameters: { type: 'object' } }];
+  const ask = (turns: Turn[] = [{ role: 'customer', text: 'hi' }]) =>
+    createGeminiAnswers('key').ask({ rules: 'rules', turns, tools, signal });
+  const content = {
+    role: 'model',
+    parts: [
+      { functionCall: { id: '7', name: 'hand_over', args: { a: 1 } }, thoughtSignature: 's' },
+    ],
+  };
+
+  it('reads the call and counts thinking as output', async () => {
+    answer({
+      candidates: [{ content }],
+      usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 2, thoughtsTokenCount: 3 },
+    });
+    expect(await ask()).toEqual({
+      calls: [{ id: '7', name: 'hand_over', input: { a: 1 } }],
+      // The signature must survive, because Gemini wants it back.
+      native: content,
+      inputTokens: 10,
+      outputTokens: 5,
+    });
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toMatch(/\/models\/gemini-3\.5-flash-lite:generateContent$/);
+    expect(JSON.parse(init?.body as string)).toMatchObject({
+      systemInstruction: { parts: [{ text: 'rules' }] },
+      contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
+      toolConfig: { functionCallingConfig: { mode: 'ANY' } },
+    });
+  });
+
+  it('sends its own turn back unchanged, with the result of the call', async () => {
+    answer({ candidates: [{ content }] });
+    const call = { id: '7', name: 'hand_over', input: {} };
+    await ask([
+      { role: 'calls', calls: [call], native: content },
+      { role: 'results', results: [{ call, result: { error: 'x' } }] },
+    ]);
+    const body = JSON.parse(fetchMock.mock.calls[0]?.[1]?.body as string) as { contents: unknown };
+    const functionResponse = { id: '7', name: 'hand_over', response: { error: 'x' } };
+    expect(body.contents).toEqual([content, { role: 'user', parts: [{ functionResponse }] }]);
+  });
+
+  it.each([
+    ['a blocked question', { promptFeedback: { blockReason: 'SAFETY' } }],
+    ['a stopped answer', { candidates: [{ finishReason: 'SAFETY' }] }],
+  ])('has no call after %s', async (_name, body) => {
+    answer(body);
+    expect((await ask()).calls).toEqual([]);
+  });
+});
+
+describe('createAiProvider', () => {
   it('has no provider without a key', () => {
     const provider = (key?: string) =>
-      createEmbeddings({ AI_PROVIDER: 'gemini', GEMINI_API_KEY: key });
+      createAiProvider({ AI_PROVIDER: 'gemini', GEMINI_API_KEY: key });
     expect(provider()).toBeNull();
-    expect(provider('k')?.model).toBe('gemini-embedding-2');
+    expect(provider('k')?.embeddings.model).toBe('gemini-embedding-2');
   });
 
   it('gives texts that share words a similar vector when it is fake', async () => {
-    const fake = createEmbeddings({ AI_PROVIDER: 'fake', GEMINI_API_KEY: undefined });
+    const fake = createAiProvider({ AI_PROVIDER: 'fake', GEMINI_API_KEY: undefined });
     const texts = ['green tea', 'green tea price', 'open today'];
     const [tea = [], price = [], other = []] =
-      (await fake?.embedDocuments('', texts, signal)) ?? [];
+      (await fake?.embeddings.embedDocuments('', texts, signal)) ?? [];
     const similarity = (a: number[], b: number[]) =>
       a.reduce((sum, value, i) => sum + value * (b[i] ?? 0), 0);
     expect(tea).toHaveLength(768);

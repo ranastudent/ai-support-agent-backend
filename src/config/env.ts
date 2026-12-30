@@ -26,9 +26,9 @@ const variables = z.object({
         .filter(Boolean),
     ),
   JWT_SECRET: z.string({ error: 'is required' }).min(32, 'must have at least 32 characters'),
-  /** `fake` makes vectors without any service, for development and tests. */
+  /** `fake` works without any service, for development and tests. */
   AI_PROVIDER: z.enum(['gemini', 'fake']).default('gemini'),
-  /** Without it, documents cannot be uploaded. */
+  /** Without it, documents cannot be uploaded and the chat does not answer. */
   GEMINI_API_KEY: optionalText,
   /** Without it, login with Google is turned off. */
   GOOGLE_CLIENT_ID: optionalText,

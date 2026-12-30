@@ -2,7 +2,7 @@
 
 API for a support agent that answers customers from a business's own documents and shows its sources.
 
-**Status: phase 3 of 8.** Businesses can sign up, log in and upload documents, which are prepared for the search. The search and the AI answers are not built yet.
+**Status: phase 4 of 8.** Businesses sign up, upload documents and put a chat on their website. It answers customers from those documents, shows its sources, and passes a question to a person when it is not sure.
 
 - Frontend: https://github.com/ranastudent/ai-support-agent-frontend
 - Live API: https://ai-support-agent-api-21ay.onrender.com/health
@@ -12,6 +12,8 @@ API for a support agent that answers customers from a business's own documents a
 - A business signs up, logs in, stays logged in and logs out.
 - Signup and login also work with a Google account, when `GOOGLE_CLIENT_ID` is set.
 - A business uploads PDF, TXT, Markdown and CSV files, sees their status, and can retry or delete them.
+- A customer asks in the chat widget and gets an answer with the document, page and quote behind it.
+- The owner sees every conversation, and which ones wait for a person.
 - One business cannot see or change another's data. The database enforces it, not only the code.
 - Startup stops with a clear message when an environment variable is missing or wrong.
 - `GET /health` says whether the server process is running.
@@ -21,7 +23,7 @@ API for a support agent that answers customers from a business's own documents a
 
 ## Stack
 
-Node.js 24, TypeScript, Express, PostgreSQL with pgvector (Neon), Prisma, Redis (optional), Gemini embeddings, unpdf, Vitest.
+Node.js 24, TypeScript, Express, PostgreSQL with pgvector (Neon), Prisma, Redis (optional), Gemini (answers and embeddings), unpdf, Vitest.
 
 ## Run it locally
 
@@ -30,7 +32,7 @@ You need Node.js 24 and a free [Neon](https://neon.com) project. Docker is not n
 1. `npm install`
 2. Copy `.env.example` to `.env` and follow the notes in it to fill in `DIRECT_URL`, `DATABASE_URL` and `JWT_SECRET`.
 3. `npm run db:deploy` creates the tables and the limited database login the API uses.
-4. To upload documents, also set `GEMINI_API_KEY`, or set `AI_PROVIDER=fake` to try it without a key.
+4. To upload documents and get answers, also set `GEMINI_API_KEY`, or set `AI_PROVIDER=fake` to try it without a key.
 5. `npm run dev` starts the API at http://localhost:4000.
 
 ## Commands
@@ -69,6 +71,22 @@ A PDF is read in a separate thread with a time limit and a memory limit, so a ba
 **Do not upload private or personal information.** Google may use text sent to its free plan to improve its products.
 
 Known limits: scanned PDFs are refused because there is no text recognition, and tables in a PDF become plain lines. Bengali text in a PDF is often read wrongly, because a PDF stores the letters in the order they are drawn. A TXT or CSV file keeps it correct. All documents share about 75 passages per minute, so one full document takes about 4 minutes and others wait for it.
+
+## How a question is answered
+
+1. Emails and phone numbers in the message are hidden before anything goes to Gemini. Names and addresses are not recognised.
+2. The question becomes a vector, and the six closest passages of that business are loaded. A follow-up question is also searched together with the question before it.
+3. `gemini-3.5-flash-lite` gets fixed rules, the last eight messages, the passages and the new message. It can only call one of two tools: `submit_answer` or `hand_over`.
+4. An answer with facts needs at least one quote. The backend checks that every quote really stands in the passage it names. A wrong quote goes back to the model, which has three tries in total.
+5. A person takes over when the documents do not contain the answer, the customer asks for one, no valid quote was given, or Gemini does not answer. The text of a handover is written by hand, not by the model.
+
+This proves that a quote is real. It does not prove that the answer understands the quote correctly.
+
+Documents and messages reach the model as data, and the rules tell it to ignore instructions inside them. That lowers the risk of prompt injection but cannot remove it. The model has no access to other businesses, because the search runs with the tenant of the chat token.
+
+**The widget:** a website shows it with a public key. The owner can limit it to certain websites. Browsers respect that, but a program can lie about its website, so there are also limits: 20 messages per visitor in 10 minutes.
+
+**Region:** Google's terms do not allow its free AI plan for visitors in the EEA, Switzerland or the UK. The chat does not start when the browser reports a time zone from there, which is only an estimate.
 
 ## Changing the API
 
