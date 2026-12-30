@@ -3,6 +3,11 @@ import { createAiProvider } from './ai/provider.js';
 import { createGoogleVerifier } from './auth/google.js';
 import { createAuthService } from './auth/service.js';
 import { createAccessTokens } from './auth/tokens.js';
+import { createMessenger } from './channels/messenger.js';
+import { createChannelRunner } from './channels/runner.js';
+import { createChannelSecrets } from './channels/secrets.js';
+import { createChannelService } from './channels/service.js';
+import { createTelegram } from './channels/telegram.js';
 import { createAgent } from './chat/agent.js';
 import { createConversationService } from './chat/conversations.js';
 import { createSearch } from './chat/search.js';
@@ -42,6 +47,26 @@ const ai = createAiProvider(env);
 const runner = ai && createDocumentRunner({ database, embeddings: ai.embeddings, logger });
 const agent = ai && createAgent(createSearch(database, ai.embeddings), ai.answers, logger);
 
+const chat = createChatService({ database, agent, dailyAnswerLimit: env.DAILY_ANSWER_LIMIT });
+
+const channelSecrets = createChannelSecrets(env.JWT_SECRET);
+const adapters = { telegram: createTelegram(), messenger: createMessenger() };
+const channels = createChannelService({
+  database,
+  secrets: channelSecrets,
+  adapters,
+  publicUrl: (env.PUBLIC_URL ?? env.RENDER_EXTERNAL_URL)?.replace(/\/$/, ''),
+  logger,
+});
+const channelRunner = createChannelRunner({
+  database,
+  chat,
+  channels,
+  adapters,
+  secrets: channelSecrets,
+  logger,
+});
+
 const app = createApp({
   logger,
   corsOrigins: env.CORS_ORIGINS,
@@ -62,13 +87,14 @@ const app = createApp({
   },
   widgets: createWidgetService(database),
   chat: {
-    service: createChatService({ database, agent, dailyAnswerLimit: env.DAILY_ANSWER_LIMIT }),
+    service: chat,
     tokens: createChatTokens(env.JWT_SECRET),
   },
   conversations: createConversationService(database),
   orders: createOrderService(database),
   tickets: createTicketService(database),
   usage: createUsageService(database),
+  channels: { service: channels, secrets: channelSecrets, wake: channelRunner.wake },
 });
 
 const server = app.listen(env.PORT, (error) => {
@@ -78,6 +104,7 @@ const server = app.listen(env.PORT, (error) => {
   }
   logger.info({ port: env.PORT }, 'Server started');
   runner?.wake();
+  channelRunner.start();
 });
 
 let stopping = false;
@@ -89,10 +116,10 @@ function shutDown(signal: string) {
   // Exit anyway if a connection refuses to close.
   setTimeout(() => process.exit(1), 10_000).unref();
 
-  const runnerStopped = Promise.resolve(runner?.stop());
+  const runnersStopped = Promise.all([runner?.stop(), channelRunner.stop()]);
   server.close(() => {
     redis?.disconnect();
-    void runnerStopped.then(() => database.$disconnect()).finally(() => process.exit(0));
+    void runnersStopped.then(() => database.$disconnect()).finally(() => process.exit(0));
   });
 }
 

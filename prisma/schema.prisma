@@ -23,6 +23,7 @@ model Tenant {
   conversations Conversation[]
   orders        Order[]
   usage         UsageDaily[]
+  channels      ChannelConnection[]
 
   @@map("tenants")
 }
@@ -164,20 +165,79 @@ enum ConversationStatus {
 
 /// The chat of one customer. It is created with the first message.
 model Conversation {
-  id            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId      String             @map("tenant_id") @db.Uuid
-  channel       Channel
-  status        ConversationStatus @default(open)
-  lastMessageAt DateTime           @default(now()) @map("last_message_at") @db.Timestamptz(3)
-  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  id             String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String             @map("tenant_id") @db.Uuid
+  channel        Channel
+  /// Null on the website. The conversation stays when the owner disconnects the channel.
+  connectionId   String?            @map("connection_id") @db.Uuid
+  /// The customer in Telegram or Messenger.
+  externalUserId String?            @map("external_user_id")
+  status         ConversationStatus @default(open)
+  lastMessageAt  DateTime           @default(now()) @map("last_message_at") @db.Timestamptz(3)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   messages Message[]
   tickets  Ticket[]
 
   @@unique([tenantId, id])
+  @@unique([tenantId, connectionId, externalUserId])
   @@index([tenantId, lastMessageAt])
   @@map("conversations")
+}
+
+/// A Telegram bot or a Facebook Page of a business.
+model ChannelConnection {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  channel         Channel
+  /// The id of the bot or the Page.
+  externalId      String   @map("external_id")
+  /// The username of the bot, or the name of the Page.
+  name            String
+  /// The keys that the owner entered, encrypted.
+  encryptedSecret String   @map("encrypted_secret")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  events ChannelEvent[]
+
+  @@unique([tenantId, id])
+  /// Two businesses cannot answer through the same bot.
+  @@unique([channel, externalId])
+  @@map("channel_connections")
+}
+
+enum EventStatus {
+  pending
+  processing
+  done
+  failed
+
+  @@map("event_status")
+}
+
+/// A message from Telegram or Messenger. It is saved before the answer, so a repeated delivery is
+/// ignored and a restart loses nothing.
+model ChannelEvent {
+  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String      @map("tenant_id") @db.Uuid
+  connectionId    String      @map("connection_id") @db.Uuid
+  /// Given by the channel.
+  externalEventId String      @map("external_event_id")
+  externalUserId  String      @map("external_user_id")
+  /// Null when the message was not a text, and after the answer.
+  text            String?
+  status          EventStatus @default(pending)
+  attempts        Int         @default(0)
+  lockedAt        DateTime?   @map("locked_at") @db.Timestamptz(3)
+  createdAt       DateTime    @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
+
+  connection ChannelConnection @relation(fields: [tenantId, connectionId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([connectionId, externalEventId])
+  @@index([status, createdAt])
+  @@map("channel_events")
 }
 
 enum MessageRole {
