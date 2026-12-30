@@ -104,12 +104,12 @@ export function createAuthService(database: Database) {
     ): Promise<GoogleLogin> {
       const known = await logInByGoogleId(googleId);
       if (known) return known;
-      if (await findLogin(email)) return { result: 'email_has_password' };
-      if (!businessName) return { result: 'needs_business_name' };
-
-      const session = await createAccount(businessName, { email, googleId, emailVerified: true });
-      if (session) return { result: 'signed_up', session };
-      // Another request was faster: a second click, or a password signup with this email.
+      if (!(await findLogin(email))) {
+        if (!businessName) return { result: 'needs_business_name' };
+        const session = await createAccount(businessName, { email, googleId, emailVerified: true });
+        if (session) return { result: 'signed_up', session };
+      }
+      // The email is taken. After a second click, the first one may have just created the account.
       return (await logInByGoogleId(googleId)) ?? { result: 'email_has_password' };
     },
 
