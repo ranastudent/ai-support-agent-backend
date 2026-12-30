@@ -9,14 +9,17 @@ import {
 import { clientAddresses, pseudonym } from '../http/client-address.js';
 import { HttpError, parseBody } from '../http/errors.js';
 import { createRateLimiter, type RateLimiter } from '../http/rate-limit.js';
+import type { GoogleIdentity, VerifyGoogle } from './google.js';
 import { getIdentity, requireLogin } from './require-login.js';
-import { loginSchema, signupSchema } from './schemas.js';
+import { googleLinkSchema, googleLoginSchema, loginSchema, signupSchema } from './schemas.js';
 import type { AuthService, Session } from './service.js';
 import { ACCESS_TOKEN_SECONDS, REFRESH_TOKEN_SECONDS, type AccessTokens } from './tokens.js';
 
 export type AuthDependencies = {
   service: AuthService;
   accessTokens: AccessTokens;
+  /** Missing when login with Google is not set up. */
+  verifyGoogle?: VerifyGoogle;
   /** Websites allowed to use the login cookie. */
   allowedOrigins: string[];
   secureCookies: boolean;
@@ -28,7 +31,8 @@ const COOKIE = 'refresh_token';
 const WINDOW_MS = 15 * 60 * 1000;
 
 export function createAuthRouter(deps: AuthDependencies) {
-  const { service, accessTokens, allowedOrigins, secureCookies, clientIpHeader } = deps;
+  const { service, accessTokens, verifyGoogle, allowedOrigins, secureCookies, clientIpHeader } =
+    deps;
   const router = Router();
   const attemptsPerConnection = createRateLimiter({ limit: 300, windowMs: WINDOW_MS });
   const attemptsPerVisitor = createRateLimiter({ limit: 30, windowMs: WINDOW_MS });
@@ -71,6 +75,26 @@ export function createAuthRouter(deps: AuthDependencies) {
     next();
   };
 
+  const requireGoogle: RequestHandler = (_req, _res, next) => {
+    if (!verifyGoogle) {
+      throw new HttpError(503, 'google_unavailable', 'Login with Google is not available.');
+    }
+    next();
+  };
+
+  async function readGoogle(credential: string): Promise<GoogleIdentity> {
+    const google = await verifyGoogle?.(credential);
+    // Not 401: the website answers that by renewing the session.
+    if (!google) {
+      throw new HttpError(
+        400,
+        'google_login_invalid',
+        'Google did not confirm this login. Please try again.',
+      );
+    }
+    return google;
+  }
+
   router.use(['/auth', '/me'], neverCache);
   router.use('/auth', checkOrigin);
 
@@ -100,6 +124,60 @@ export function createAuthRouter(deps: AuthDependencies) {
     }
     attemptsPerEmail.reset(input.email);
     await sendSession(res, 200, session);
+  });
+
+  router.post('/auth/google', requireGoogle, async (req, res) => {
+    const { credential, businessName } = parseBody(googleLoginSchema, req.body);
+    limitCaller(req);
+    const login = await service.logInWithGoogle(await readGoogle(credential), businessName);
+    switch (login.result) {
+      case 'logged_in':
+        return sendSession(res, 200, login.session);
+      case 'signed_up':
+        return sendSession(res, 201, login.session);
+      case 'needs_business_name':
+        throw new HttpError(
+          404,
+          'google_account_new',
+          'This Google account is new here. Enter the name of your business to continue.',
+        );
+      case 'email_has_password':
+        throw new HttpError(
+          409,
+          'email_has_password',
+          'This email already has an account. Log in with your password, then connect Google.',
+        );
+    }
+  });
+
+  router.post('/auth/google/link', requireGoogle, requireLogin(accessTokens), async (req, res) => {
+    const { credential } = parseBody(googleLinkSchema, req.body);
+    limitCaller(req);
+    const result = await service.linkGoogle(getIdentity(res), await readGoogle(credential));
+    switch (result) {
+      case 'linked':
+        return res.status(204).end();
+      case 'no_account':
+        throw new HttpError(401, 'not_logged_in', 'Please log in.');
+      case 'email_differs':
+        throw new HttpError(
+          409,
+          'google_email_differs',
+          'Choose the Google account that has the same email as this account.',
+        );
+      case 'has_other_google':
+        throw new HttpError(
+          409,
+          'google_already_connected',
+          'This account is already connected to another Google account.',
+        );
+      case 'google_in_use':
+        throw new HttpError(
+          409,
+          'google_in_use',
+          'This Google account is already used by another account.',
+        );
+    }
   });
 
   router.post('/auth/refresh', async (req, res) => {
