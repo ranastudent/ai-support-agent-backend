@@ -1,0 +1,45 @@
+import { z } from 'zod';
+
+const optionalText = z
+  .string()
+  .trim()
+  .optional()
+  .transform((value) => value || undefined);
+
+const isPostgresUrl = (value: string) => /^postgres(ql)?:\/\//.test(value);
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  DATABASE_URL: z
+    .string({ error: 'is required' })
+    .min(1, 'is required')
+    .refine(isPostgresUrl, 'must start with postgres:// or postgresql://'),
+  CORS_ORIGINS: z
+    .string()
+    .default('http://localhost:5173')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((origin) => origin.trim().replace(/\/$/, ''))
+        .filter(Boolean),
+    ),
+  REDIS_URL: optionalText.refine(
+    (value) => value === undefined || /^rediss?:\/\//.test(value),
+    'must start with redis:// or rediss://',
+  ),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+/** Reads and checks the environment. Error messages name the variable, never its value. */
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const result = envSchema.safeParse(source);
+  if (result.success) return result.data;
+
+  const problems = result.error.issues.map(
+    (issue) => `- ${issue.path.join('.')}: ${issue.message}`,
+  );
+  throw new Error(`Invalid environment variables:\n${problems.join('\n')}`);
+}

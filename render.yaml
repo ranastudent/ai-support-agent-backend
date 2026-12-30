@@ -1,0 +1,22 @@
+# Render reads this file to create and update the service.
+services:
+  - type: web
+    name: ai-support-agent-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: CORS_ORIGINS
+        value: https://ai-support-agent-web.onrender.com
+      # Secrets are typed into Render, never into this file.
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
