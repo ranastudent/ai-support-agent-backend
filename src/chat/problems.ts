@@ -8,6 +8,11 @@ const PROBLEMS = {
   chat_unavailable: [503, 'The chat is not available at the moment.'],
   still_answering: [409, 'Please wait for the answer to your last message.'],
   order_not_found: [404, 'No order matches this number together with this email or phone number.'],
+  voice_too_long: [413, 'This recording is too long. Record one minute at most.'],
+  voice_wrong_type: [415, 'This recording cannot be read. Please type your message.'],
+  voice_unclear: [422, 'No words could be heard. Try again closer to the microphone, or type.'],
+  voice_unavailable: [503, 'Voice does not work at the moment. Please type your message.'],
+  voice_not_found: [404, 'This recording does not exist any more.'],
   conversation_not_found: [404, 'This conversation does not exist.'],
 } as const satisfies Record<string, readonly [number, string]>;
 

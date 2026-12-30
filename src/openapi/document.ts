@@ -17,6 +17,8 @@ import {
   changeConversationSchema,
   chatSchema,
   chatStartedSchema,
+  sentVoiceSchema,
+  transcriptSchema,
   conversationDetailSchema,
   conversationListSchema,
   checkOrderFormSchema,
@@ -55,7 +57,23 @@ const pathId = {
   required: true,
   schema: { type: 'string', format: 'uuid' },
 };
+const binary = { schema: { type: 'string', format: 'binary' } };
+const recording = {
+  required: true,
+  description: 'WebM, MP4, Ogg or WAV, up to 1 MB',
+  content: { 'application/octet-stream': binary },
+};
+const audio = { description: 'The recording', content: { 'audio/*': binary } };
 const refreshCookie = [{ refreshCookie: [] }];
+
+const voiceErrors = {
+  401: error('`chat_expired`'),
+  413: error('`voice_too_long`'),
+  415: error('`voice_wrong_type`'),
+  422: error('`voice_unclear`: no words could be heard'),
+  429: error('Too many messages'),
+  503: error('`voice_unavailable` or `chat_unavailable`'),
+};
 
 const channelResponses = {
   201: json(channelSchema, 'Connected'),
@@ -309,6 +327,19 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/v1/conversations/{id}/messages/{messageId}/voice': {
+      get: {
+        operationId: 'getVoice',
+        summary: 'What a customer recorded. It is deleted after 30 days.',
+        security: accessToken,
+        parameters: [pathId, { ...pathId, name: 'messageId' }],
+        responses: {
+          200: audio,
+          401: error('Not logged in'),
+          404: error('`voice_not_found`'),
+        },
+      },
+    },
     '/api/v1/orders': {
       get: {
         operationId: 'listOrders',
@@ -443,6 +474,41 @@ export const openApiDocument = {
           409: error('`still_answering`'),
           429: error('Too many messages'),
           503: error('`chat_unavailable`'),
+        },
+      },
+    },
+    '/api/v1/chat/transcript': {
+      post: {
+        operationId: 'transcribe',
+        summary: 'Turn a recording into text for the message box. Nothing is saved.',
+        security: chatToken,
+        requestBody: recording,
+        responses: { 200: json(transcriptSchema, 'What was said'), ...voiceErrors },
+      },
+    },
+    '/api/v1/chat/voice-messages': {
+      post: {
+        operationId: 'sendVoice',
+        summary: 'Send a recording as a message and wait for the answer',
+        security: chatToken,
+        requestBody: recording,
+        responses: {
+          201: json(sentVoiceSchema, 'The text of the recording, and the answer'),
+          409: error('`still_answering`'),
+          ...voiceErrors,
+        },
+      },
+    },
+    '/api/v1/chat/messages/{id}/voice': {
+      get: {
+        operationId: 'getOwnVoice',
+        summary: 'A recording of this chat. It is deleted after 30 days.',
+        security: chatToken,
+        parameters: [pathId],
+        responses: {
+          200: audio,
+          401: error('`chat_expired`'),
+          404: error('`voice_not_found`'),
         },
       },
     },

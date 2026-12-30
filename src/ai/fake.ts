@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { AnswerModel, Tool, ToolCall, Turn } from './answers.js';
 import { EMBEDDING_DIMENSIONS, type EmbeddingProvider } from './embeddings.js';
+import type { Transcriber } from './transcribe.js';
 
 /** Free and offline, for tests and development. Texts that share words get similar vectors. */
 export function createFakeEmbeddings(): EmbeddingProvider {
@@ -8,6 +9,17 @@ export function createFakeEmbeddings(): EmbeddingProvider {
     model: 'fake',
     embedDocuments: (_title, texts) => Promise.resolve(texts.map(embed)),
     embedQuestions: (texts) => Promise.resolve(texts.map(embed)),
+  };
+}
+
+/** Reads the words after `fake:` in the bytes, so that a test can choose what was said. */
+export function createFakeTranscriber(): Transcriber {
+  return {
+    name: 'fake',
+    transcribe({ bytes }) {
+      const [, words] = /fake:(.*)$/su.exec(bytes.toString('utf8')) ?? [];
+      return Promise.resolve(words ?? 'Can I return my shoes?');
+    },
   };
 }
 

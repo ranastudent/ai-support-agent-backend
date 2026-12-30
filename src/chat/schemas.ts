@@ -57,12 +57,19 @@ export const messageSchema = z.object({
   sources: z.array(
     z.object({ document: z.string(), page: z.number().int().nullable(), quote: z.string() }),
   ),
+  voice: z.boolean().describe('The customer spoke this message, and the recording can be played'),
   createdAt: z.iso.datetime(),
 });
 
 export const chatSchema = z.object({ status, messages: z.array(messageSchema) });
 
 export const sentMessageSchema = z.object({ status, message: messageSchema });
+
+export const transcriptSchema = z.object({ text: z.string() });
+
+export const sentVoiceSchema = sentMessageSchema.extend({
+  question: messageSchema.describe('What the customer said, as text'),
+});
 
 export const conversationSchema = z.object({
   id: z.uuid(),
@@ -116,6 +123,7 @@ export const changeConversationSchema = z.object({ status: z.enum(['open', 'clos
 
 export type MessageInfo = z.output<typeof messageSchema>;
 export type SentMessage = z.output<typeof sentMessageSchema>;
+export type SentVoice = z.output<typeof sentVoiceSchema>;
 export type Chat = z.output<typeof chatSchema>;
 export type ConversationList = z.output<typeof conversationListSchema>;
 export type ConversationDetail = z.output<typeof conversationDetailSchema>;

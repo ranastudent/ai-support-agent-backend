@@ -48,8 +48,7 @@ export function createGeminiAnswers(apiKey: string, name: string): AnswerModel {
     async ask({ rules, turns, tools, signal }) {
       const body = await askGemini({
         apiKey,
-        model: name,
-        method: 'generateContent',
+        path: `models/${name}:generateContent`,
         signal,
         timeoutMs: TIMEOUT_MS,
         body: {

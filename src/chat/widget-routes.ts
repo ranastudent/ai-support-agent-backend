@@ -3,6 +3,7 @@ import { Router, type Request, type RequestHandler, type Response } from 'expres
 import { clientAddresses } from '../http/client-address.js';
 import { parseBody } from '../http/errors.js';
 import { createRateLimiter, enforceLimit } from '../http/rate-limit.js';
+import { createByteReader } from '../http/read-bytes.js';
 import type { WidgetService } from '../widget/service.js';
 import { chatProblem } from './problems.js';
 import { isAllowedTimeZone } from './region.js';
@@ -13,6 +14,8 @@ import {
   ticketFormSchema,
 } from './schemas.js';
 import type { ChatService } from './service.js';
+import { readMessageId, sendRecording } from './voice-replies.js';
+import { MAX_VOICE_BYTES } from './voice.js';
 import { CHAT_TOKEN_SECONDS, type ChatIdentity, type ChatTokens } from './tokens.js';
 
 export type ChatDependencies = {
@@ -26,6 +29,9 @@ export type ChatDependencies = {
 };
 
 const WINDOW_MS = 10 * 60_000;
+/** Recordings are kept in memory while the model listens, so only a few are accepted at once. */
+const MAX_RECORDINGS_AT_ONCE = 5;
+const readRecording = createByteReader(MAX_VOICE_BYTES, () => chatProblem('voice_too_long'));
 
 /** What the widget on a website uses. Its visitors have no account. */
 export function createChatRouter(deps: ChatDependencies) {
@@ -35,6 +41,9 @@ export function createChatRouter(deps: ChatDependencies) {
   const startsPerConnection = createRateLimiter({ limit: 200, windowMs: WINDOW_MS });
   const messagesPerVisitor = createRateLimiter({ limit: 20, windowMs: WINDOW_MS });
   const messagesPerConnection = createRateLimiter({ limit: 100, windowMs: WINDOW_MS });
+
+  const voicePerTenant = createRateLimiter({ limit: 100, windowMs: 24 * 60 * 60_000 });
+  let recordings = 0;
 
   router.use('/chat', (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -90,6 +99,38 @@ export function createChatRouter(deps: ChatDependencies) {
     const { text } = parseBody(sendMessageSchema, req.body);
     enforceMessageLimits(req);
     res.status(201).json(await service.send(getChat(res), 'web', text));
+  });
+
+  /** Reads the recording and gives it to `work`. */
+  const withRecording = async <T>(
+    req: Request,
+    res: Response,
+    work: (bytes: Buffer) => Promise<T>,
+  ): Promise<T> => {
+    enforceMessageLimits(req);
+    enforceLimit(voicePerTenant, getChat(res).tenantId);
+    if (recordings >= MAX_RECORDINGS_AT_ONCE) throw chatProblem('voice_unavailable');
+    recordings += 1;
+    try {
+      return await work(await readRecording(req, res));
+    } finally {
+      recordings -= 1;
+    }
+  };
+
+  router.post('/chat/transcript', requireChat, async (req, res) => {
+    res.json({ text: await withRecording(req, res, (bytes) => service.transcribe(bytes)) });
+  });
+
+  router.post('/chat/voice-messages', requireChat, async (req, res) => {
+    const reply = await withRecording(req, res, (bytes) =>
+      service.sendVoice(getChat(res), 'web', bytes),
+    );
+    res.status(201).json(reply);
+  });
+
+  router.get('/chat/messages/:id/voice', requireChat, async (req, res) => {
+    sendRecording(res, await service.getVoice(getChat(res), readMessageId(req.params.id)));
   });
 
   router.post('/chat/order', requireChat, async (req, res) => {
