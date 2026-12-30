@@ -30,6 +30,15 @@ const variables = z.object({
   AI_PROVIDER: z.enum(['gemini', 'fake']).default('gemini'),
   /** Without it, documents cannot be uploaded and the chat does not answer. */
   GEMINI_API_KEY: optionalText,
+  /**
+   * In the order in which they are tried. Both are free, and Google counts the limits of each
+   * model separately.
+   */
+  ANSWER_MODELS: z
+    .string()
+    .default('gemini-3.5-flash-lite,gemini-3.1-flash-lite')
+    .transform((value) => value.split(',').map((name) => name.trim()))
+    .pipe(z.array(z.string().regex(/^[\w.-]+$/, 'must be names with commas between them'))),
   /** For all businesses together. The free AI plan allows about 500 requests a day per model. */
   DAILY_ANSWER_LIMIT: z.coerce.number().int().min(0).default(400),
   /** Without it, login with Google is turned off. */

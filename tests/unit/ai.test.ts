@@ -126,15 +126,22 @@ describe('Gemini answers', () => {
 });
 
 describe('createAiProvider', () => {
+  const ANSWER_MODELS = ['first', 'second'];
+
   it('has no provider without a key', () => {
     const provider = (key?: string) =>
-      createAiProvider({ AI_PROVIDER: 'gemini', GEMINI_API_KEY: key });
+      createAiProvider({ AI_PROVIDER: 'gemini', GEMINI_API_KEY: key, ANSWER_MODELS });
     expect(provider()).toBeNull();
     expect(provider('k')?.embeddings.model).toBe('gemini-embedding-2');
+    expect(provider('k')?.answers.map(({ name }) => name)).toEqual(ANSWER_MODELS);
   });
 
   it('gives texts that share words a similar vector when it is fake', async () => {
-    const fake = createAiProvider({ AI_PROVIDER: 'fake', GEMINI_API_KEY: undefined });
+    const fake = createAiProvider({
+      AI_PROVIDER: 'fake',
+      GEMINI_API_KEY: undefined,
+      ANSWER_MODELS,
+    });
     const texts = ['green tea', 'green tea price', 'open today'];
     const [tea = [], price = [], other = []] =
       (await fake?.embeddings.embedDocuments('', texts, signal)) ?? [];

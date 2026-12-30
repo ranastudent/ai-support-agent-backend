@@ -8,5 +8,5 @@ coverage
 !.env.example
 .DS_Store
 
-# Login of the business that eval/ creates
-eval/.account.json
+# Logins of the businesses that eval/ creates
+eval/.accounts.json

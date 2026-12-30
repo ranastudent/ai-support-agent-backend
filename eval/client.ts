@@ -5,11 +5,11 @@ import type { Chat, SentMessage } from '../src/chat/schemas.js';
 import type { DocumentInfo } from '../src/documents/schemas.js';
 import type { WidgetSettings } from '../src/widget/schemas.js';
 
-/** The login of the test business. It is not in Git. */
-const ACCOUNT_FILE = 'eval/.account.json';
+/** The logins of the test businesses. It is not in Git. */
+const ACCOUNT_FILE = 'eval/.accounts.json';
 const TIMEOUT_MS = 120_000;
 
-type Account = { api: string; email: string; password: string };
+type Account = { api: string; businessName: string; email: string; password: string };
 type CallOptions = { method?: string; token?: string; json?: object; file?: Buffer };
 
 /** Uses a running API the way a browser does, so a test also covers its limits and checks. */
@@ -40,20 +40,23 @@ export function createClient(api: string) {
     }
   }
 
-  async function logIn(): Promise<string> {
-    const saved = existsSync(ACCOUNT_FILE)
-      ? (JSON.parse(readFileSync(ACCOUNT_FILE, 'utf8')) as Account)
-      : null;
-    if (saved?.api === api) {
+  /** Signs the business up when this computer has no login for it. */
+  async function logIn(businessName: string): Promise<string> {
+    const accounts = existsSync(ACCOUNT_FILE)
+      ? (JSON.parse(readFileSync(ACCOUNT_FILE, 'utf8')) as Account[])
+      : [];
+    const saved = accounts.find((old) => old.api === api && old.businessName === businessName);
+    if (saved) {
       const { email, password } = saved;
       const json = { email, password };
       return (await call<{ accessToken: string }>('/auth/login', { json })).accessToken;
     }
     const email = `evaluation-${randomBytes(4).toString('hex')}@example.com`;
     const password = randomBytes(18).toString('base64url');
-    const json = { businessName: 'Dhaka Tea House', email, password };
+    const json = { businessName, email, password };
     const { accessToken } = await call<{ accessToken: string }>('/auth/signup', { json });
-    writeFileSync(ACCOUNT_FILE, JSON.stringify({ api, email, password }));
+    accounts.push({ api, businessName, email, password });
+    writeFileSync(ACCOUNT_FILE, JSON.stringify(accounts));
     return accessToken;
   }
 
