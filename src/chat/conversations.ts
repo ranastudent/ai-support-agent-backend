@@ -18,7 +18,12 @@ export function createConversationService(database: Database) {
     ): Promise<ConversationList> {
       return withTenant(database, tenantId, async (tx) => {
         const rows = await tx.conversation.findMany({
-          where: { status, lastMessageAt: before ? { lt: new Date(before) } : undefined },
+          // In Telegram, a conversation starts before the customer has written anything.
+          where: {
+            status,
+            lastMessageAt: before ? { lt: new Date(before) } : undefined,
+            messages: { some: {} },
+          },
           orderBy: { lastMessageAt: 'desc' },
           take: PAGE_SIZE + 1,
           include: {

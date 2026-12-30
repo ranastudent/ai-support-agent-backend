@@ -5,6 +5,11 @@ import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import { createAuthRouter, type AuthDependencies } from '../auth/routes.js';
 import {
+  createChannelRouter,
+  createWebhookRouter,
+  type ChannelDependencies,
+} from '../channels/routes.js';
+import {
   createConversationRouter,
   type ConversationDependencies,
 } from '../chat/conversation-routes.js';
@@ -29,6 +34,7 @@ export type AppDependencies = {
   orders: OrderDependencies['service'];
   tickets: TicketDependencies['service'];
   usage: UsageDependencies['service'];
+  channels: Omit<ChannelDependencies, 'accessTokens'>;
 };
 
 export function createApp(deps: AppDependencies) {
@@ -55,6 +61,8 @@ export function createApp(deps: AppDependencies) {
     }),
   );
   app.use(helmet());
+  const channels = { ...deps.channels, accessTokens };
+  app.use('/api/v1', createWebhookRouter(channels));
   app.use(cors({ origin: corsOrigins }));
   app.use(express.json({ limit: '100kb' }));
 
@@ -76,6 +84,7 @@ export function createApp(deps: AppDependencies) {
   app.use('/api/v1', createOrderRouter({ service: deps.orders, accessTokens }));
   app.use('/api/v1', createTicketRouter({ service: deps.tickets, accessTokens }));
   app.use('/api/v1', createUsageRouter({ service: deps.usage, accessTokens }));
+  app.use('/api/v1', createChannelRouter(channels));
   app.use(
     '/api/v1',
     createChatRouter({ ...chat, widgets, ownOrigins: corsOrigins, clientIpHeader }),

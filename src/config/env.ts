@@ -45,6 +45,9 @@ const variables = z.object({
   GOOGLE_CLIENT_ID: optionalText,
   /** A header with the visitor's address that the host always sets itself. */
   CLIENT_IP_HEADER: optionalText,
+  /** The address of this API on the internet, for Telegram and Messenger. Render sets the second. */
+  PUBLIC_URL: optionalText,
+  RENDER_EXTERNAL_URL: optionalText,
   REDIS_URL: optionalText.refine(
     (value) => value === undefined || /^rediss?:\/\//.test(value),
     'must start with redis:// or rediss://',

@@ -15,6 +15,7 @@ API for a support agent that answers customers from a business's own documents a
 - A customer asks in the chat widget and gets an answer with the document, page and quote behind it.
 - A customer checks an order after proving with an email or phone number that it is theirs.
 - A customer sends a request to the team, and the owner sees it as a ticket.
+- The same agent answers in a Telegram bot and on a Facebook Page.
 - The owner sees every conversation, which ones wait for a person, and how much was used today.
 - One business cannot see or change another's data. The database enforces it, not only the code.
 - Startup stops with a clear message when an environment variable is missing or wrong.
@@ -96,7 +97,18 @@ Documents and messages reach the model as data, and the rules tell it to ignore 
 
 **Evaluation:** `npm run eval -- http://localhost:4000 first` asks 50 questions about two invented businesses on a running API and saves the replies in `eval/reports/first.json`. A reader then fills in `review` for each reply, and `npm run eval:report` writes the summary. `ANSWER_MODELS` chooses the models, so two of them can be compared.
 
+**Demo shop:** `npm run demo -- https://ai-support-agent-api-21ay.onrender.com https://ai-support-agent-web.onrender.com` creates the business behind the demo shop on the website, with the documents of the evaluation and the demo orders, and prints its public key.
+
 **The widget:** a website shows it with a public key. The owner can limit it to certain websites. Browsers respect that, but a program can lie about its website, so there are also limits: 20 messages per visitor in 10 minutes.
+
+**Telegram and Messenger:** the owner enters the token of a bot, or the access token of a Facebook Page with the secret of the Meta app. The keys are encrypted with AES-256-GCM before they are saved, and no response contains them.
+
+1. A webhook is accepted only with the secret that Telegram repeats, or with Meta's signature of the body.
+2. The message is saved once per event id and confirmed at once, because an answer takes longer than the channels wait.
+3. A runner in the API answers up to three customers at the same time, and the messages of one customer in order. A message that a stopped server left behind is found again.
+4. The agent, its limits and its checks are the same as on the website. The quotes stand below the answer as text. Instead of a form, the customer types the email or phone number. Backend code reads it, so it is neither saved in the conversation nor sent to Gemini.
+
+A Telegram bot answers only people who opened it with the owner's invitation link, because Telegram does not tell in which country someone is. A Meta app that is not published answers only people with a role in it. `PUBLIC_URL` is the address for the webhooks. Changing `JWT_SECRET` makes the saved keys unreadable, so the channels must be connected again.
 
 **Region:** Google's terms do not allow its free AI plan for visitors in the EEA, Switzerland or the UK. The chat does not start when the browser reports a time zone from there, which is only an estimate.
 

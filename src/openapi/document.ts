@@ -8,6 +8,12 @@ import {
   signupSchema,
 } from '../auth/schemas.js';
 import {
+  channelListSchema,
+  channelSchema,
+  connectMessengerSchema,
+  connectTelegramSchema,
+} from '../channels/schemas.js';
+import {
   changeConversationSchema,
   chatSchema,
   chatStartedSchema,
@@ -50,6 +56,16 @@ const pathId = {
   schema: { type: 'string', format: 'uuid' },
 };
 const refreshCookie = [{ refreshCookie: [] }];
+
+const channelResponses = {
+  201: json(channelSchema, 'Connected'),
+  400: error('A field is wrong, or `channel_refused`: the channel did not accept the keys'),
+  401: error('Not logged in'),
+  409: error('`channel_in_use` by another business'),
+  429: error('Too many attempts'),
+  502: error('`channel_not_reachable`'),
+  503: error('`channels_unavailable`: the server has no public address'),
+};
 
 /** Describes the public API. The frontend generates its types from this. */
 export const openApiDocument = {
@@ -352,6 +368,45 @@ export const openApiDocument = {
         summary: 'Answers, tokens and limits of the business',
         security: accessToken,
         responses: { 200: json(usageSchema, 'The usage'), 401: error('Not logged in') },
+      },
+    },
+    '/api/v1/channels': {
+      get: {
+        operationId: 'listChannels',
+        summary: 'The Telegram bots and Facebook Pages of the business',
+        security: accessToken,
+        responses: { 200: json(channelListSchema, 'The channels'), 401: error('Not logged in') },
+      },
+    },
+    '/api/v1/channels/telegram': {
+      post: {
+        operationId: 'connectTelegram',
+        summary: 'Connect a Telegram bot with its token',
+        security: accessToken,
+        requestBody: input(connectTelegramSchema),
+        responses: channelResponses,
+      },
+    },
+    '/api/v1/channels/messenger': {
+      post: {
+        operationId: 'connectMessenger',
+        summary: 'Connect a Facebook Page with its access token and the secret of the Meta app',
+        security: accessToken,
+        requestBody: input(connectMessengerSchema),
+        responses: channelResponses,
+      },
+    },
+    '/api/v1/channels/{id}': {
+      delete: {
+        operationId: 'disconnectChannel',
+        summary: 'Disconnect a channel and delete its keys. Its conversations stay.',
+        security: accessToken,
+        parameters: [pathId],
+        responses: {
+          204: { description: 'Disconnected' },
+          401: error('Not logged in'),
+          404: error('`channel_not_found`'),
+        },
       },
     },
     '/api/v1/chat': {
