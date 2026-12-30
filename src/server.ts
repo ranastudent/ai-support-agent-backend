@@ -1,4 +1,6 @@
 import 'dotenv/config';
+import { createAuthService } from './auth/service.js';
+import { createAccessTokens } from './auth/tokens.js';
 import { loadEnv, type Env } from './config/env.js';
 import { createDatabase } from './db/client.js';
 import { createRedis } from './db/redis.js';
@@ -15,7 +17,10 @@ function readEnvOrExit(): Env {
 }
 
 const env = readEnvOrExit();
-const logger = createLogger({ level: env.LOG_LEVEL, secrets: [env.DATABASE_URL, env.REDIS_URL] });
+const logger = createLogger({
+  level: env.LOG_LEVEL,
+  secrets: [env.DATABASE_URL, env.REDIS_URL, env.JWT_SECRET],
+});
 const database = createDatabase(env.DATABASE_URL);
 const redis = createRedis(env.REDIS_URL, logger);
 
@@ -25,6 +30,11 @@ const app = createApp({
   checks: {
     database: () => database.$queryRaw`SELECT 1`,
     redis: redis ? () => redis.ping() : null,
+  },
+  auth: {
+    service: createAuthService(database),
+    accessTokens: createAccessTokens(env.JWT_SECRET),
+    secureCookies: env.NODE_ENV === 'production',
   },
 });
 

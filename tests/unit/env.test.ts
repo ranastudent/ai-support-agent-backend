@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { loadEnv } from '../../src/config/env.js';
 
 const DATABASE_URL = 'postgresql://app:hunter2-secret@localhost:5432/app';
+const JWT_SECRET = 'jwt-secret-'.repeat(4);
+const REQUIRED = { DATABASE_URL, JWT_SECRET };
 
 describe('loadEnv', () => {
   it('fills in defaults', () => {
-    const env = loadEnv({ DATABASE_URL });
+    const env = loadEnv({ ...REQUIRED });
     expect(env).toMatchObject({ NODE_ENV: 'development', PORT: 4000 });
   });
 
@@ -14,18 +16,25 @@ describe('loadEnv', () => {
   });
 
   it('does not print the value of a wrong variable', () => {
-    const load = () => loadEnv({ DATABASE_URL: 'mysql://app:hunter2-secret@localhost/app' });
+    const load = () =>
+      loadEnv({ ...REQUIRED, DATABASE_URL: 'mysql://app:hunter2-secret@localhost/app' });
     expect(load).toThrow(/DATABASE_URL: must start with/);
     expect(load).not.toThrow(/hunter2-secret/);
   });
 
+  it('refuses a short JWT_SECRET without printing it', () => {
+    const load = () => loadEnv({ ...REQUIRED, JWT_SECRET: 'too-short' });
+    expect(load).toThrow(/JWT_SECRET: must have at least 32/);
+    expect(load).not.toThrow(/too-short/);
+  });
+
   it('treats a missing or empty REDIS_URL as not set', () => {
-    expect(loadEnv({ DATABASE_URL }).REDIS_URL).toBeUndefined();
-    expect(loadEnv({ DATABASE_URL, REDIS_URL: '' }).REDIS_URL).toBeUndefined();
+    expect(loadEnv({ ...REQUIRED }).REDIS_URL).toBeUndefined();
+    expect(loadEnv({ ...REQUIRED, REDIS_URL: '' }).REDIS_URL).toBeUndefined();
   });
 
   it('splits CORS_ORIGINS and removes trailing slashes', () => {
-    const env = loadEnv({ DATABASE_URL, CORS_ORIGINS: 'https://a.com/, https://b.com' });
+    const env = loadEnv({ ...REQUIRED, CORS_ORIGINS: 'https://a.com/, https://b.com' });
     expect(env.CORS_ORIGINS).toEqual(['https://a.com', 'https://b.com']);
   });
 });
