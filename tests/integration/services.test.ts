@@ -2,8 +2,8 @@ import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createDatabase } from '../../src/db/client.js';
 import { createRedis } from '../../src/db/redis.js';
-import { createApp } from '../../src/http/app.js';
 import { createLogger } from '../../src/lib/logger.js';
+import { buildApp } from '../build-app.js';
 import { getTestDatabaseUrl } from './test-database.js';
 
 const logger = createLogger({ level: 'silent' });
@@ -17,9 +17,7 @@ afterAll(async () => {
 
 describe('real services', () => {
   it('reports the database and Redis as reachable', async () => {
-    const app = createApp({
-      logger,
-      corsOrigins: [],
+    const app = buildApp({
       checks: {
         database: () => database.$queryRaw`SELECT 1`,
         redis: redis ? () => redis.ping() : null,
@@ -34,9 +32,7 @@ describe('real services', () => {
 
   it('reports an unreachable database as down', async () => {
     const broken = createDatabase('postgresql://nobody:nothing@127.0.0.1:1/none_test');
-    const app = createApp({
-      logger,
-      corsOrigins: [],
+    const app = buildApp({
       checks: { database: () => broken.$queryRaw`SELECT 1`, redis: null },
     });
     const response = await request(app).get('/api/v1/status');
