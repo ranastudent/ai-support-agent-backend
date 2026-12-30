@@ -9,7 +9,7 @@ import type { WidgetSettings } from '../src/widget/schemas.js';
 const ACCOUNT_FILE = 'eval/.accounts.json';
 const TIMEOUT_MS = 120_000;
 
-type Account = { api: string; businessName: string; email: string; password: string };
+type Account = { api: string; name: string; email: string; password: string };
 type CallOptions = { method?: string; token?: string; json?: object; file?: Buffer };
 
 /** Uses a running API the way a browser does, so a test also covers its limits and checks. */
@@ -40,22 +40,22 @@ export function createClient(api: string) {
     }
   }
 
-  /** Signs the business up when this computer has no login for it. */
-  async function logIn(businessName: string): Promise<string> {
+  /** Signs the business up when this computer has no login with this name. */
+  async function logIn(businessName: string, name = businessName): Promise<string> {
     const accounts = existsSync(ACCOUNT_FILE)
       ? (JSON.parse(readFileSync(ACCOUNT_FILE, 'utf8')) as Account[])
       : [];
-    const saved = accounts.find((old) => old.api === api && old.businessName === businessName);
+    const saved = accounts.find((old) => old.api === api && old.name === name);
     if (saved) {
       const { email, password } = saved;
       const json = { email, password };
       return (await call<{ accessToken: string }>('/auth/login', { json })).accessToken;
     }
-    const email = `evaluation-${randomBytes(4).toString('hex')}@example.com`;
+    const email = `${name === businessName ? 'evaluation' : name}-${randomBytes(4).toString('hex')}@example.com`;
     const password = randomBytes(18).toString('base64url');
     const json = { businessName, email, password };
     const { accessToken } = await call<{ accessToken: string }>('/auth/signup', { json });
-    accounts.push({ api, businessName, email, password });
+    accounts.push({ api, name, email, password });
     writeFileSync(ACCOUNT_FILE, JSON.stringify(accounts));
     return accessToken;
   }

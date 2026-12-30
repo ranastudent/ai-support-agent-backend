@@ -24,6 +24,7 @@
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "eval:attacks": "tsx eval/attacks.ts",
+    "demo": "tsx eval/demo.ts",
     "postinstall": "prisma generate",
     "prepare": "husky || true",
     "eval": "tsx eval/run.ts",
