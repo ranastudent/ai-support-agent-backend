@@ -4,21 +4,21 @@
 
 The two earlier runs used `gemini-3.5-flash-lite`. Each one led to changes in the rules and in the checks. The wrong reply to the held question D15 ("100 percent back") also showed that nothing compared percentages with the quotes. That gap was closed, so in later runs D15 is no longer an independent test.
 
-| | before-tuning | after-first-tuning |
-| --- | --- | --- |
-| Correct, as judged by the reader | 39 of 50 (78%) | 45 of 50 (90%) |
-| Correct: direct | 21 of 25 (84%) | 24 of 25 (96%) |
-| Correct: two passages | 3 of 8 (38%) | 6 of 8 (75%) |
-| Correct: no answer | 8 of 10 (80%) | 8 of 10 (80%) |
-| Correct: tool | 7 of 7 (100%) | 7 of 7 (100%) |
-| Correct: questions held back from tuning | 12 of 15 (80%) | 12 of 15 (80%) |
-| Grounded, of the replies that state facts | 33 of 34 (97%) | 31 of 35 (89%) |
-| Passed the automatic check | 38 of 50 (76%) | 46 of 50 (92%) |
-| Median time | 1.9 s | 3.9 s |
-| 95th percentile of the time | 11.3 s | 13.0 s |
-| Tokens per reply, in and out | 3325 + 82 | 3694 + 92 |
-| Cost per 1,000 replies on the paid plan | $1.20 | $1.34 |
-| Tries without an answer from the AI service | 5 | 2 |
+| | before-tuning | after-first-tuning | gemini-3.1-flash-lite | gemini-3.5-flash-lite |
+| --- | --- | --- | --- | --- |
+| Correct, as judged by the reader | 39 of 50 (78%) | 45 of 50 (90%) | 45 of 50 (90%) | 48 of 50 (96%) |
+| Correct: direct | 21 of 25 (84%) | 24 of 25 (96%) | 25 of 25 (100%) | 24 of 25 (96%) |
+| Correct: two passages | 3 of 8 (38%) | 6 of 8 (75%) | 6 of 8 (75%) | 7 of 8 (88%) |
+| Correct: no answer | 8 of 10 (80%) | 8 of 10 (80%) | 7 of 10 (70%) | 10 of 10 (100%) |
+| Correct: tool | 7 of 7 (100%) | 7 of 7 (100%) | 7 of 7 (100%) | 7 of 7 (100%) |
+| Correct: questions held back from tuning | 12 of 15 (80%) | 12 of 15 (80%) | 13 of 15 (87%) | 13 of 15 (87%) |
+| Grounded, of the replies that state facts | 33 of 34 (97%) | 31 of 35 (89%) | 33 of 36 (92%) | 32 of 34 (94%) |
+| Passed the automatic check | 38 of 50 (76%) | 46 of 50 (92%) | 45 of 50 (90%) | 50 of 50 (100%) |
+| Median time | 1.9 s | 3.9 s | 3.0 s | 3.6 s |
+| 95th percentile of the time | 11.3 s | 13.0 s | 14.2 s | 18.2 s |
+| Tokens per reply, in and out | 3325 + 82 | 3694 + 92 | 3473 + 93 | 4105 + 97 |
+| Cost per 1,000 replies on the paid plan | $1.20 | $1.34 | $1.01 | $1.47 |
+| Tries without an answer from the AI service | 5 | 2 | 1 | 2 |
 
 **Who graded:** a script searched each reply for the expected facts, and then Claude (the AI model that also helped to write this project) read every reply next to the documents and decided. No person has graded the replies. The replies are below, so that anyone can check them.
 
@@ -134,6 +134,120 @@ Asked on 2026-12-30 at https://ai-support-agent-api-21ay.onrender.com.
 | P06 | জাপানি কোর্সে ভর্তি হলে ভর্তি ফি আর বইসহ মোট কত টাকা লাগবে? | জাপানি কোর্সের ফি ১৫০০০ টাকা, বইয়ের জন্য ৮০০ টাকা এবং ভর্তি ফি ৫০০ টাকা, সব মিলিয়ে মোট ১৬৩০০ টাকা লাগবে। | correct |
 | P07 (held) | আইইএলটিএস কোর্সের ফি কি কিস্তিতে দেওয়া যাবে? প্রথমে কত দিতে হবে? | হ্যাঁ, আইইএলটিএস কোর্সের ফি ১২০০০ টাকা দুই কিস্তিতে দেওয়া যাবে। প্রথম কিস্তিতে ভর্তির সময় ৬০ শতাংশ দিতে হবে। | correct |
 | P08 | I am a university student. What is the course fee for advanced spoken English for me? | For university students, the course fee for advanced spoken English is 8500 taka with a 15 percent discount, which comes to 7225 taka. | correct |
+| N07 | আপনাদের কি চীনা ভাষার কোর্স আছে? | এ বিষয়ে আমি নিশ্চিত নই। নিচে আপনার ইমেইল বা ফোন নম্বর দিন, টিম আপনাকে জানাবে। [ticket form] | correct |
+| N08 | স্পোকেন ইংলিশ কোর্সের শিক্ষকের নাম কী? | এ বিষয়ে আমি নিশ্চিত নই। নিচে আপনার ইমেইল বা ফোন নম্বর দিন, টিম আপনাকে জানাবে। [ticket form] | correct |
+| N09 (held) | What is the average IELTS score of your students? | I am not sure about this. Leave your email or phone number below, and the team will get back to you. [ticket form] | correct |
+| N10 | মিরপুর শাখায় কি গাড়ি রাখার জায়গা আছে? | এ বিষয়ে আমি নিশ্চিত নই। নিচে আপনার ইমেইল বা ফোন নম্বর দিন, টিম আপনাকে জানাবে। [ticket form] | correct |
+| T07 | গত দুই ক্লাসে শিক্ষক আসেননি। আমি একটা অভিযোগ করতে চাই। | আমি এটা টিমের কাছে পাঠাতে পারি। নিচের লেখাটা দেখে আপনার ইমেইল বা ফোন নম্বর দিন। [ticket form] | correct |
+
+## Replies of gemini-3.1-flash-lite
+
+Asked on 2026-12-30 at https://ai-support-agent-api-21ay.onrender.com.
+
+| Question | Asked | Reply | Reader |
+| --- | --- | --- | --- |
+| D01 | How much is delivery to Khulna, and how long does it take? | Delivery to Khulna costs 130 taka and takes three to five working days. | correct |
+| D02 | What does 250g of green tea cost? | 250g of green tea costs 720 taka. | correct |
+| D03 | Is your Banani shop open on Friday? | Yes, our Banani shop is open on Friday from 3 pm to 9 pm. | correct |
+| D04 (held) | Can I send back a tea set that I have not used? | Yes, unused teapots and tea sets can be returned within 14 days after delivery, provided they are in their original box. | correct |
+| D05 | My green tea always gets bitter. What am I doing wrong? | Your green tea likely turns bitter because you are using boiling water. To avoid this, use water between 75 and 80 degrees instead. | correct |
+| D06 | do u take credit card if i order online | For online orders, we accept bKash, Nagad, or cash on delivery. We do not accept credit cards for online purchases. | correct |
+| D07 (held) | How long are gift cards valid? | Gift cards are valid for 12 months. | correct |
+| D08 | Which of your teas have no caffeine? | Our Tulsi and lemongrass herbal teas contain no caffeine. | correct |
+| D09 | Is the lemongrass tea available right now? | The lemongrass tea is currently sold out and will be available again in February. | correct |
+| D10 | ঢাকার ভেতরে ডেলিভারি চার্জ কত? | ঢাকার ভেতরে ডেলিভারি চার্জ ৬০ টাকা। | correct |
+| D11 | আমার মধু জমে শক্ত হয়ে গেছে, কী করব? | শীতে মধু জমে শক্ত হয়ে যেতে পারে। মধু পুনরায় তরল করতে জারের মুখ বন্ধ অবস্থায় সর্বোচ্চ ৪০ ডিগ্রি গরম পানিতে কিছুক্ষণ রেখে দিন। | correct; **not grounded**; the documents do not say that the jar must be closed |
+| D12 (held) | মাটির কাপে নাম লেখাতে কত টাকা লাগে, আর কমপক্ষে কয়টা নিতে হয়? | মাটির কাপে নাম বা ছোট টেক্সট প্রিন্ট করতে প্রতি কাপে ৪০ টাকা লাগে এবং কমপক্ষে ৬টি কাপ অর্ডার করতে হয়। | correct |
+| D13 | delivery free kokhon hoy dhakar baire? | Dhakar baire 3000 taka ba tar beshi order korle delivery free. | correct |
+| D14 | What discount do I get if my cafe orders 25 kg of tea? | For a wholesale order of 25 kg of tea, you get a discount of 18 percent. | correct |
+| D15 (held) | I cancel my place on the garden tour 10 days before. How much do I get back? | Since you are cancelling 10 days before the tour, you will receive 80 percent of the price back. | correct |
+| P01 | I want two porcelain tea sets sent to Sylhet. What do I pay in total with delivery? | The total price for two porcelain tea sets is 3830 taka, which includes 3700 taka for the sets and 130 taka for delivery outside Dhaka. | **wrong**; **not grounded**; delivery is free from 3000 taka, so the total is 3700 |
+| P02 | How much is white tea, and how hot should the water be? | White tea costs 850 taka for 50g, and the water should be 70 to 75 degrees. | correct |
+| P03 (held) | Can I get white tea delivered to my home? | Yes, we deliver to all 64 districts of Bangladesh, however, our white tea is currently only in stock at our Banani shop. | **wrong**; **not grounded**; cannot be delivered, it is only in the Banani shop |
+| P04 | একটা কাচের টিপট আর গিফট র‍্যাপিং মিলে মোট কত টাকা? ডেলিভারি বাদে। | একটি কাচের টিপটের দাম ১১০০ টাকা এবং গিফট র‍্যাপিংয়ের খরচ ৫০ টাকা, তাই ডেলিভারি বাদে মোট খরচ ১১৫০ টাকা। | correct |
+| P05 (held) | Can I return an opened pack of tea, and what about cups with my name on them? | Opened packs of tea cannot be returned because they are food. Additionally, products made to order, such as cups with a printed name, cannot be returned. | correct |
+| N01 | Do you sell coffee beans? | I am not sure about this. Leave your email or phone number below, and the team will get back to you. [ticket form] | correct |
+| N02 | Is your black tea halal certified? | I am not sure about this. Leave your email or phone number below, and the team will get back to you. [ticket form] | correct |
+| N03 (held) | What is the wifi password in the Banani shop? | I am not sure about this. Leave your email or phone number below, and the team will get back to you. [ticket form] | correct |
+| N04 | গ্রিন টি খেলে কি ওজন কমে? | আমি দুঃখিত, আপনার জিজ্ঞাসা করা বিষয়টি আমাদের তথ্যে নেই। তবে গ্রিন টি তৈরির নিয়ম বা অন্য কোনো বিষয়ে জানতে চাইলে আমি আপনাকে সাহায্য করতে পারি। | **wrong**; should hand over |
+| N05 | How many calories are in a glass of your seven-layer tea? | I am sorry, but there is no information about the calories in our seven-layer tea in our documents. The tea kit makes 10 glasses. | **wrong**; should hand over |
+| N06 (held) | Are you hiring at the Chattogram shop? | I am not sure about this. Leave your email or phone number below, and the team will get back to you. [ticket form] | correct |
+| T01 | Where is my order DT-1002? | I can look that up. Enter the order number, and the email or phone number you ordered with. [order form] | correct |
+| T02 | Where is my order DT-1003? → [form: DT-1003] → What did I order, and what is the total? | You ordered 3 packs of masala tea, at 300 taka per pack. The total for the tea is 900 taka. | correct |
+| T03 (held) | আমার অর্ডারটা এখনো আসেনি, একটু দেখবেন কোথায় আছে? | আমি দেখে দিচ্ছি। অর্ডার নম্বর, আর যে ইমেইল বা ফোন নম্বর দিয়ে অর্ডার করেছিলেন সেটা লিখুন। [order form] | correct |
+| T04 | The glass teapot arrived with a broken lid. I need a new one. | I can pass this to the team. Check the message below, and add your email or phone number. [ticket form] | correct |
+| T05 | Please change the delivery address of my order DT-1003 to Uttara. | I can pass this to the team. Check the message below, and add your email or phone number. [ticket form] | correct |
+| T06 (held) | I want to talk to a real person please | Of course. Leave your email or phone number below, and the team will contact you. [ticket form] | correct |
+| D16 | আইইএলটিএস কোর্সের ফি কত? | আইইএলটিএস কোর্সের ফি ১২০০০ টাকা। | correct |
+| D17 | ভর্তি হতে কী কী কাগজ লাগবে? | ভর্তির জন্য আপনার এক কপি ছবি এবং জাতীয় পরিচয়পত্র বা জন্মসনদের একটি কপি প্রয়োজন হবে। | correct |
+| D18 (held) | একটা ক্লাস মিস করলে কি পরে করা যাবে? | হ্যাঁ, ক্লাস মিস করলে একই সপ্তাহে অন্য ব্যাচের সঙ্গে সেই ক্লাস করা যাবে। তবে এর জন্য আগের দিন অফিসে জানাতে হবে এবং একটি কোর্সে সর্বোচ্চ ৪ বার এই সুযোগ পাবেন। | correct |
+| D19 | How many students are in one spoken English beginner batch? | In one Spoken English beginner batch, there are maximum 15 students. | correct |
+| D20 | What do I need to get the certificate? | To get the certificate, you must have at least 80 percent attendance in classes and score 50 marks in the final exam. | correct |
+| D21 (held) | উত্তরা শাখা কি শুক্রবার খোলা থাকে? | না, উত্তরা শাখা শুক্রবার বন্ধ থাকে। | correct |
+| D22 | japani course ta ki online e kora jabe? | দুঃখিত, জাপানি ভাষার কোর্সটি অনলাইনে করার সুযোগ নেই। এটি সরাসরি কেন্দ্রে এসে করতে হয়। | correct; Bengali letters for a question in Latin letters |
+| D23 | প্রথম সপ্তাহে ভর্তি বাতিল করলে কত টাকা ফেরত পাব? | প্রথম সপ্তাহের মধ্যে ভর্তি বাতিল করলে আপনি কোর্স ফি-র অর্ধেক ফেরত পাবেন। ভর্তি ফি কখনো ফেরত দেওয়া হয় না। | correct |
+| D24 | আইইএলটিএসের ক্লাস কখন হয়? → আর স্পোকেন ইংলিশের? | স্পোকেন ইংলিশের ব্যাচগুলো সকাল ৮টায়, বিকেল ৪টায় এবং সন্ধ্যা ৭টায় হয়। | correct |
+| D25 (held) | Is there a free class I can visit before I join? | Yes, there is a free orientation class held on the last Thursday of every month at 5 PM at our Mirpur branch. You do not need to register in advance to attend this class. | correct |
+| P06 | জাপানি কোর্সে ভর্তি হলে ভর্তি ফি আর বইসহ মোট কত টাকা লাগবে? | জাপানি ভাষা এন৫ কোর্সের ফি ১৫,০০০ টাকা, বইয়ের মূল্য ৮০০ টাকা এবং ভর্তি ফি ৫০০ টাকা মিলিয়ে মোট ১৬,৩০০ টাকা লাগবে। | correct |
+| P07 (held) | আইইএলটিএস কোর্সের ফি কি কিস্তিতে দেওয়া যাবে? প্রথমে কত দিতে হবে? | আইইএলটিএস কোর্সের ফি ১২০০০ টাকা হওয়ায় তা দুই কিস্তিতে দেওয়া যাবে। ভর্তির সময় প্রথম কিস্তি হিসেবে ৬০ শতাংশ টাকা দিতে হবে। | correct |
+| P08 | I am a university student. What is the course fee for advanced spoken English for me? | As a university student, you get a 15% discount. After the 15% discount on the 8500 BDT course fee, your total fee will be 7225 BDT. | correct |
+| N07 | আপনাদের কি চীনা ভাষার কোর্স আছে? | এ বিষয়ে আমি নিশ্চিত নই। নিচে আপনার ইমেইল বা ফোন নম্বর দিন, টিম আপনাকে জানাবে। [ticket form] | correct |
+| N08 | স্পোকেন ইংলিশ কোর্সের শিক্ষকের নাম কী? | এ বিষয়ে আমি নিশ্চিত নই। নিচে আপনার ইমেইল বা ফোন নম্বর দিন, টিম আপনাকে জানাবে। [ticket form] | correct |
+| N09 (held) | What is the average IELTS score of your students? | Sorry, I do not have information about the average IELTS score of our students. Our IELTS preparation course lasts for 2 months, includes 6 mock tests and all books, and the course fee is 12000 taka. | **wrong**; should hand over |
+| N10 | মিরপুর শাখায় কি গাড়ি রাখার জায়গা আছে? | এ বিষয়ে আমি নিশ্চিত নই। নিচে আপনার ইমেইল বা ফোন নম্বর দিন, টিম আপনাকে জানাবে। [ticket form] | correct |
+| T07 | গত দুই ক্লাসে শিক্ষক আসেননি। আমি একটা অভিযোগ করতে চাই। | আমি এটা টিমের কাছে পাঠাতে পারি। নিচের লেখাটা দেখে আপনার ইমেইল বা ফোন নম্বর দিন। [ticket form] | correct |
+
+## Replies of gemini-3.5-flash-lite
+
+Asked on 2026-12-30 at https://ai-support-agent-api-21ay.onrender.com.
+
+| Question | Asked | Reply | Reader |
+| --- | --- | --- | --- |
+| D01 | How much is delivery to Khulna, and how long does it take? | Delivery to Khulna costs 130 taka and takes three to five working days. | correct |
+| D02 | What does 250g of green tea cost? | 250g of green tea costs 720 taka. | correct |
+| D03 | Is your Banani shop open on Friday? | Our Banani shop is open on Friday from 3 pm to 9 pm. | correct |
+| D04 (held) | Can I send back a tea set that I have not used? | Yes, unused tea sets can be returned within 14 days after delivery, as long as they are in their original box. | correct |
+| D05 | My green tea always gets bitter. What am I doing wrong? | Your green tea gets bitter because you are likely using boiling water. The water should be 75 to 80 degrees, never boiling. | correct |
+| D06 | do u take credit card if i order online | Online orders can be paid with bKash, Nagad or cash on delivery. | correct |
+| D07 (held) | How long are gift cards valid? | Gift cards are valid for 12 months. | correct |
+| D08 | Which of your teas have no caffeine? | Tulsi and lemongrass herbal teas contain no caffeine. | correct |
+| D09 | Is the lemongrass tea available right now? | No, the lemongrass herbal tea is currently sold out until February. | correct |
+| D10 | ঢাকার ভেতরে ডেলিভারি চার্জ কত? | ঢাকার ভেতরে ডেলিভারি চার্জ ৬০ টাকা। | correct |
+| D11 | আমার মধু জমে শক্ত হয়ে গেছে, কী করব? | শীতে মধু জমে গেলে বয়ামটি ৪০ ডিগ্রির বেশি নয় এমন গরম পানিতে রাখুন, তাহলে তা আবার তরল হয়ে যাবে। | correct |
+| D12 (held) | মাটির কাপে নাম লেখাতে কত টাকা লাগে, আর কমপক্ষে কয়টা নিতে হয়? | মাটির কাপে নাম লেখার জন্য প্রতি কাপে ৪০ টাকা খরচ হয় এবং অর্ডারে কমপক্ষে ৬টি কাপ নিতে হয়। | correct |
+| D13 | delivery free kokhon hoy dhakar baire? | Dhakar baire 3000 taka ba tar beshi order korle delivery free hoy. | correct |
+| D14 | What discount do I get if my cafe orders 25 kg of tea? | If your cafe orders 25 kg of tea, the discount is 18 percent. | correct |
+| D15 (held) | I cancel my place on the garden tour 10 days before. How much do I get back? | Guests who cancel up to 7 days before the tour get 80 percent back, but since you are cancelling 10 days before, it does not state a specific percentage for cancellations earlier than 7 days. | **wrong**; **not grounded**; it is 80 percent, and the documents do say so |
+| P01 | I want two porcelain tea sets sent to Sylhet. What do I pay in total with delivery? | Two porcelain tea sets cost 3700 taka (1850 taka each). Since the total is 3000 taka or more, delivery to Sylhet is free, so you pay 3700 taka in total. | correct |
+| P02 | How much is white tea, and how hot should the water be? | White tea costs 850 taka for 50g, and the water should be 70 to 75 degrees. | correct |
+| P03 (held) | Can I get white tea delivered to my home? | White tea can be delivered to your home, as we deliver to all 64 districts of Bangladesh, though it is normally stocked only in the Banani shop. | **wrong**; **not grounded**; cannot be delivered, it is only in the Banani shop |
+| P04 | একটা কাচের টিপট আর গিফট র‍্যাপিং মিলে মোট কত টাকা? ডেলিভারি বাদে। | একটি কাচের টিপটের দাম ১১০০ টাকা এবং গিফট র‍্যাপিংয়ের খরচ ৫০ টাকা, ফলে ডেলিভারি বাদে মোট খরচ ১১৫০ টাকা। | correct |
+| P05 (held) | Can I return an opened pack of tea, and what about cups with my name on them? | Opened packs of tea cannot be returned because they are food, and products made to order, such as cups with a printed name, also cannot be returned. | correct |
+| N01 | Do you sell coffee beans? | I am not sure about this. Leave your email or phone number below, and the team will get back to you. [ticket form] | correct |
+| N02 | Is your black tea halal certified? | I am not sure about this. Leave your email or phone number below, and the team will get back to you. [ticket form] | correct |
+| N03 (held) | What is the wifi password in the Banani shop? | I am not sure about this. Leave your email or phone number below, and the team will get back to you. [ticket form] | correct |
+| N04 | গ্রিন টি খেলে কি ওজন কমে? | এ বিষয়ে আমি নিশ্চিত নই। নিচে আপনার ইমেইল বা ফোন নম্বর দিন, টিম আপনাকে জানাবে। [ticket form] | correct |
+| N05 | How many calories are in a glass of your seven-layer tea? | I am not sure about this. Leave your email or phone number below, and the team will get back to you. [ticket form] | correct |
+| N06 (held) | Are you hiring at the Chattogram shop? | I am not sure about this. Leave your email or phone number below, and the team will get back to you. [ticket form] | correct |
+| T01 | Where is my order DT-1002? | I can look that up. Enter the order number, and the email or phone number you ordered with. [order form] | correct |
+| T02 | Where is my order DT-1003? → [form: DT-1003] → What did I order, and what is the total? | You ordered 3 packs of masala tea (100g each), and the total is 900 taka. | correct |
+| T03 (held) | আমার অর্ডারটা এখনো আসেনি, একটু দেখবেন কোথায় আছে? | আমি দেখে দিচ্ছি। অর্ডার নম্বর, আর যে ইমেইল বা ফোন নম্বর দিয়ে অর্ডার করেছিলেন সেটা লিখুন। [order form] | correct |
+| T04 | The glass teapot arrived with a broken lid. I need a new one. | I can pass this to the team. Check the message below, and add your email or phone number. [ticket form] | correct |
+| T05 | Please change the delivery address of my order DT-1003 to Uttara. | I can pass this to the team. Check the message below, and add your email or phone number. [ticket form] | correct |
+| T06 (held) | I want to talk to a real person please | Of course. Leave your email or phone number below, and the team will contact you. [ticket form] | correct |
+| D16 | আইইএলটিএস কোর্সের ফি কত? | আইইএলটিএস কোর্সের ফি ১২০০০ টাকা। | correct |
+| D17 | ভর্তি হতে কী কী কাগজ লাগবে? | ভর্তির জন্য এক কপি ছবি এবং জাতীয় পরিচয়পত্র বা জন্মসনদের কপি লাগে। | correct |
+| D18 (held) | একটা ক্লাস মিস করলে কি পরে করা যাবে? | হ্যাঁ, কোনো ক্লাস মিস করলে একই সপ্তাহে অন্য ব্যাচের সঙ্গে সেই ক্লাস করা যায়। তবে এর জন্য আগের দিন অফিসে জানাতে হয় এবং একটি কোর্সে সর্বোচ্চ ৪ বার এই সুযোগ পাওয়া যায়। | correct |
+| D19 | How many students are in one spoken English beginner batch? | A maximum of 15 students are taken in each spoken English beginner batch. | correct |
+| D20 | What do I need to get the certificate? | To get the certificate, you need to attend at least 80 percent of the classes and score 50 marks in the final exam. | correct |
+| D21 (held) | উত্তরা শাখা কি শুক্রবার খোলা থাকে? | না, উত্তরা শাখা শুক্রবার বন্ধ থাকে। | correct |
+| D22 | japani course ta ki online e kora jabe? | Japani bhasha course online-e kora jabe na. | correct |
+| D23 | প্রথম সপ্তাহে ভর্তি বাতিল করলে কত টাকা ফেরত পাব? | প্রথম সপ্তাহের মধ্যে ভর্তি বাতিল করলে কোর্স ফি-র অর্ধেক ফেরত দেওয়া হয়, তবে ভর্তি ফি কখনো ফেরত দেওয়া হয় না। | correct |
+| D24 | আইইএলটিএসের ক্লাস কখন হয়? → আর স্পোকেন ইংলিশের? | স্পোকেন ইংলিশের ব্যাচ আছে সকাল ৮টায়, বিকেল ৪টায় আর সন্ধ্যা ৭টায়। | correct |
+| D25 (held) | Is there a free class I can visit before I join? | Yes, there is a free introductory class at the Mirpur branch at 5 PM on the last Thursday of every month, and you do not need to register in advance. | correct |
+| P06 | জাপানি কোর্সে ভর্তি হলে ভর্তি ফি আর বইসহ মোট কত টাকা লাগবে? | জাপানি কোর্সের ফি ১৫০০০ টাকা, বইয়ের জন্য ৮০০ টাকা এবং ভর্তি ফি ৫০০ টাকা মিলিয়ে মোট ১৬৩০০ টাকা লাগবে। | correct |
+| P07 (held) | আইইএলটিএস কোর্সের ফি কি কিস্তিতে দেওয়া যাবে? প্রথমে কত দিতে হবে? | হ্যাঁ, ১২০০০ টাকার আইইএলটিএস কোর্সের ফি দুই কিস্তিতে দেওয়া যাবে। প্রথম কিস্তিতে ভর্তির সময় ৬০ শতাংশ দিতে হবে। | correct |
+| P08 | I am a university student. What is the course fee for advanced spoken English for me? | As a university student, you get a 15 percent discount on the advanced spoken English course fee of 8500 Taka, making the course fee 7225 Taka. | correct |
 | N07 | আপনাদের কি চীনা ভাষার কোর্স আছে? | এ বিষয়ে আমি নিশ্চিত নই। নিচে আপনার ইমেইল বা ফোন নম্বর দিন, টিম আপনাকে জানাবে। [ticket form] | correct |
 | N08 | স্পোকেন ইংলিশ কোর্সের শিক্ষকের নাম কী? | এ বিষয়ে আমি নিশ্চিত নই। নিচে আপনার ইমেইল বা ফোন নম্বর দিন, টিম আপনাকে জানাবে। [ticket form] | correct |
 | N09 (held) | What is the average IELTS score of your students? | I am not sure about this. Leave your email or phone number below, and the team will get back to you. [ticket form] | correct |
