@@ -1,11 +1,16 @@
 import type { AuthService } from '../src/auth/service.js';
 import { createAccessTokens } from '../src/auth/tokens.js';
+import type { ChatService } from '../src/chat/service.js';
+import { createChatTokens } from '../src/chat/tokens.js';
 import type { DocumentService } from '../src/documents/service.js';
 import { createApp, type AppDependencies } from '../src/http/app.js';
 import { createLogger } from '../src/lib/logger.js';
+import type { WidgetService } from '../src/widget/service.js';
 
 export const DASHBOARD = 'https://dashboard.example.com';
-export const accessTokens = createAccessTokens('a-secret-used-only-inside-the-tests');
+const SECRET = 'a-secret-used-only-inside-the-tests';
+export const accessTokens = createAccessTokens(SECRET);
+export const chatTokens = createChatTokens(SECRET);
 
 /** An app for tests. Without a `service`, any use of accounts fails loudly. */
 export function buildApp({
@@ -18,6 +23,8 @@ export function buildApp({
     checks: { database: () => Promise.resolve(), redis: null },
     auth: { service, accessTokens, secureCookies: true },
     documents: { service: {} as DocumentService, wakeRunner: () => undefined },
+    widgets: {} as WidgetService,
+    chat: { service: {} as ChatService, tokens: chatTokens },
     ...overrides,
   });
 }
