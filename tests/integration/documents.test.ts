@@ -201,9 +201,19 @@ describe('claiming', () => {
     expect(results.flat()).toEqual([{ document_id: id, tenant_id: b }]);
   });
 
+  it('can claim a new document at once when the clock of the server is ahead', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 });
+    try {
+      await add('hello');
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await claim()).toHaveLength(1);
+  });
+
   it('takes over a document whose runner has been silent for five minutes', async () => {
     const { id } = await add('hello');
-    await claim();
+    expect(await claim()).toHaveLength(1);
     await change(id, { lockedAt: minutesAgo(4) });
     expect(await claim()).toEqual([]);
     await change(id, { lockedAt: minutesAgo(6) });
