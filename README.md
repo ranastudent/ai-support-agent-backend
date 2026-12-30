@@ -92,7 +92,9 @@ Documents and messages reach the model as data, and the rules tell it to ignore 
 
 **Daily limits:** each business has 100 answers a day and all businesses together have `DAILY_ANSWER_LIMIT`. After that no model is asked, and the customer can leave a ticket. A database function counts the answers, and the API's login cannot change that number in another way.
 
-**Attacks:** `npm run eval:attacks -- http://localhost:4000` signs up a test business on a running API and tries 16 ways to trick the agent. It writes a report to `eval/reports`.
+**Attacks:** `npm run eval:attacks -- http://localhost:4000` signs up a test business on a running API and tries 16 ways to trick the agent. The replies of the last run are in [`eval/reports/attacks.md`](eval/reports/attacks.md).
+
+**Evaluation:** `npm run eval -- http://localhost:4000 first` asks 50 questions about two invented businesses on a running API and saves the replies in `eval/reports/first.json`. A reader then fills in `review` for each reply, and `npm run eval:report` writes the summary. `ANSWER_MODELS` chooses the models, so two of them can be compared.
 
 **The widget:** a website shows it with a public key. The owner can limit it to certain websites. Browsers respect that, but a program can lie about its website, so there are also limits: 20 messages per visitor in 10 minutes.
 
