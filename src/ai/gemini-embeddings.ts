@@ -22,8 +22,7 @@ export function createGeminiEmbeddings(apiKey: string): EmbeddingProvider {
     }));
     const body = await askGemini({
       apiKey,
-      model: MODEL,
-      method: 'batchEmbedContents',
+      path: `models/${MODEL}:batchEmbedContents`,
       body: { requests },
       signal,
       timeoutMs,

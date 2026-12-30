@@ -51,6 +51,7 @@ Claude, the AI model that also helped to write this project, graded every reply 
 - A customer checks an order after proving with an email or phone number that it is theirs.
 - A customer sends a request to the team, and the owner sees it as a ticket.
 - The same agent answers in a Telegram bot and on a Facebook Page.
+- Customers can speak, in Bengali or English: the words appear in the message box, or the recording is sent as a voice message.
 - The owner sees every conversation, which ones wait for a person, and how much was used today.
 - One business cannot see or change another's data. The database enforces it, not only the code.
 - Startup stops with a clear message when an environment variable is missing or wrong.
@@ -135,6 +136,13 @@ Documents and messages reach the model as data, and the rules tell it to ignore 
 **Demo shop:** `npm run demo -- https://ai-support-agent-api-21ay.onrender.com https://ai-support-agent-web.onrender.com` creates the business behind the demo shop on the website, with the documents of the evaluation and the demo orders, and prints its public key.
 
 **The widget:** a website shows it with a public key. The owner can limit it to certain websites. Browsers respect that, but a program can lie about its website, so there are also limits: 20 messages per visitor in 10 minutes.
+
+**Voice:** a recording is WebM, MP4, Ogg or WAV and at most 1 MB. The type is read from its first bytes.
+
+1. `gemini-3.5-transcribe` writes down what was said. When it fails or its free limit is used up, `gemini-3.5-flash-lite` does it.
+2. `POST /chat/transcript` returns the text for the message box and saves nothing.
+3. `POST /chat/voice-messages` saves the recording with its text. The agent answers the text, so every check above applies.
+4. Only the customer of that chat and the business can play a recording. It is deleted after 30 days; the text stays.
 
 **Telegram and Messenger:** the owner enters the token of a bot, or the access token of a Facebook Page with the secret of the Meta app. The keys are encrypted with AES-256-GCM before they are saved, and no response contains them.
 
