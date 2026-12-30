@@ -5,18 +5,23 @@ import { createFakeAnswers, createFakeEmbeddings } from './fake.js';
 import { createGeminiAnswers } from './gemini-answers.js';
 import { createGeminiEmbeddings } from './gemini-embeddings.js';
 
-export type AiProvider = { embeddings: EmbeddingProvider; answers: AnswerModel };
+/** `answers` holds the models in the order in which they are tried. */
+export type AiProvider = { embeddings: EmbeddingProvider; answers: AnswerModel[] };
+
+/** Both are free. Google counts the limits of each model separately. */
+const ANSWER_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 
 /** Returns null when no provider is set up. */
-export function createAiProvider(
-  env: Pick<Env, 'AI_PROVIDER' | 'GEMINI_API_KEY'>,
-): AiProvider | null {
-  if (env.AI_PROVIDER === 'fake') {
-    return { embeddings: createFakeEmbeddings(), answers: createFakeAnswers() };
+export function createAiProvider({
+  AI_PROVIDER,
+  GEMINI_API_KEY: key,
+}: Pick<Env, 'AI_PROVIDER' | 'GEMINI_API_KEY'>): AiProvider | null {
+  if (AI_PROVIDER === 'fake') {
+    return { embeddings: createFakeEmbeddings(), answers: [createFakeAnswers()] };
   }
-  if (!env.GEMINI_API_KEY) return null;
+  if (!key) return null;
   return {
-    embeddings: createGeminiEmbeddings(env.GEMINI_API_KEY),
-    answers: createGeminiAnswers(env.GEMINI_API_KEY),
+    embeddings: createGeminiEmbeddings(key),
+    answers: ANSWER_MODELS.map((model) => createGeminiAnswers(key, model)),
   };
 }
