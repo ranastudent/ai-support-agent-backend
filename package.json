@@ -22,6 +22,7 @@
     "typecheck": "prisma generate && tsc --noEmit",
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
+    "postinstall": "prisma generate",
     "prepare": "husky || true"
   },
   "dependencies": {
