@@ -24,13 +24,13 @@ let runner: ReturnType<typeof createDocumentRunner>;
 let a: string;
 let b: string;
 
-const createRunner = () =>
+const createRunner = (firstDelayMs = 20) =>
   createDocumentRunner({
     database,
     embeddings: { model: 'fake', embedDocuments },
     logger: createLogger({ level: 'silent' }),
     passagesPerMinute: 1_000_000,
-    firstDelayMs: 20,
+    firstDelayMs,
   });
 
 beforeAll(async () => {
@@ -163,14 +163,30 @@ describe('processing', () => {
     expect(again.body).toMatchObject({ error: { code: 'document_not_failed' } });
   });
 
-  it('gives up after ten tries', async () => {
+  it('tries for a little more than a day before it gives up', async () => {
+    // The real delays, without waiting for them: each try is made due by hand.
+    embedDocuments.mockRejectedValue(new EmbeddingError('busy', true));
     const { id } = await add('hello');
-    await owner.document.update({ where: { id }, data: { attempts: 9 } });
-    embedDocuments.mockRejectedValueOnce(new EmbeddingError('busy', true));
-    runner.wake();
-    await waitForStatus('failed');
+    const read = () => owner.document.findUniqueOrThrow({ where: { id } });
+    let waitedMs = 0;
+    for (;;) {
+      const before = await read();
+      // A new runner has no pause left over from the last try.
+      await runner.stop();
+      runner = createRunner(30_000);
+      await owner.document.update({ where: { id }, data: { nextAttemptAt: new Date(0) } });
+      runner.wake();
+      await vi.waitFor(async () => expect((await read()).attempts).toBe(before.attempts + 1));
+      const { status, nextAttemptAt } = await read();
+      if (status === 'failed') break;
+      const delayMs = nextAttemptAt.getTime() - Date.now();
+      expect(delayMs).toBeLessThanOrEqual(60 * 60_000);
+      waitedMs += delayMs;
+    }
+    expect(waitedMs / 3_600_000).toBeGreaterThan(24);
+    expect(waitedMs / 3_600_000).toBeLessThan(26);
     expect((await list())[0]?.error).toMatch(/did not answer/);
-  });
+  }, 30_000);
 
   it('does not mind when a document is deleted while it is processed', async () => {
     let finish = () => {};
