@@ -3,7 +3,7 @@ import type { Logger } from 'pino';
 import type { AnswerModel, ToolCall, Turn } from '../ai/answers.js';
 import { AiError } from '../ai/error.js';
 import type { ChatForm, HandoverReason } from '../generated/prisma/client.js';
-import { languageOf } from '../lib/language.js';
+import { isOtherScript, languageOf } from '../lib/language.js';
 import { toOrderNumber } from '../orders/describe.js';
 import { findUnprovenClaim } from './claims.js';
 import { maskPersonalData } from './mask.js';
@@ -59,11 +59,15 @@ export type Question = {
 };
 
 const MAX_ROUNDS = 3;
+/** How often each model may start. */
+const MAX_TURNS = 2;
 /** The browser waits for 60 seconds. */
 const DEADLINE_MS = 45_000;
 const RETRY_AFTER_MS = 1_000;
 /** A reply without a source must be too short to hide a claim. */
 const MAX_CONVERSATION_LENGTH = 300;
+/** A customer does not know what these are. */
+const INTERNAL_WORDS = /\bpassages?\b/i;
 
 type Result = Pick<Reply, 'text' | 'sources' | 'outcome' | 'handoverReason' | 'form' | 'formValue'>;
 
@@ -78,7 +82,7 @@ type Decision =
  * channel the message came from. It never throws because of the AI service: a person takes over.
  *
  * When a model fails, the next one starts from the beginning. That is safe, because no tool
- * changes anything.
+ * changes anything. When all are busy, each gets a second chance.
  */
 export function createAgent(search: Search, models: AnswerModel[], logger: Logger) {
   return async function reply(question: Question): Promise<Reply> {
@@ -109,7 +113,7 @@ export function createAgent(search: Search, models: AnswerModel[], logger: Logge
         // The model refused, or a safety filter stopped it. Asking again would not help.
         if (!call) break;
 
-        const decision = decide(call, passages, question);
+        const decision = decide(call, passages, question, round === MAX_ROUNDS);
         const problem = decision.type === 'reject' ? decision.problem : null;
         if (call.name !== 'submit_answer' || problem) {
           details.toolCalls.push({ name: call.name, input: call.input, problem });
@@ -138,13 +142,20 @@ export function createAgent(search: Search, models: AnswerModel[], logger: Logge
       );
       details.topSimilarity = found[0]?.similarity ?? null;
 
-      for (const model of models) {
-        try {
-          return { ...(await askModel(model, found)), ...details };
-        } catch (error) {
-          if (!(error instanceof AiError)) throw error;
-          logger.warn({ model: model.name, reason: error.message }, 'A model could not answer');
+      let waiting = models;
+      for (let turn = 1; turn <= MAX_TURNS && waiting.length > 0; turn++) {
+        if (turn > 1) await sleep(RETRY_AFTER_MS);
+        const again: AnswerModel[] = [];
+        for (const model of waiting) {
+          try {
+            return { ...(await askModel(model, found)), ...details };
+          } catch (error) {
+            if (!(error instanceof AiError)) throw error;
+            logger.warn({ model: model.name, reason: error.message }, 'A model could not answer');
+            if (canRetry(error, signal)) again.push(model);
+          }
         }
+        waiting = again;
       }
     } catch (error) {
       if (!(error instanceof AiError)) throw error;
@@ -181,11 +192,16 @@ export function createLimitReply(message: string): Reply {
   };
 }
 
-function decide(call: ToolCall, passages: FoundPassage[], question: Question): Decision {
+function decide(
+  call: ToolCall,
+  passages: FoundPassage[],
+  question: Question,
+  isLastRound: boolean,
+): Decision {
   const { message, orders } = question;
   switch (call.name) {
     case 'submit_answer':
-      return checkAnswer(call.input, passages, message);
+      return checkAnswer(call.input, passages, message, isLastRound);
     case 'hand_over': {
       const reason = handOverSchema.safeParse(call.input).data?.reason ?? 'not_in_documents';
       return { type: 'finish', result: handOver(reason, message) };
@@ -236,7 +252,12 @@ function showForm(form: ChatForm, formValue: string | null, message: string): De
   };
 }
 
-function checkAnswer(answer: unknown, passages: FoundPassage[], message: string): Decision {
+function checkAnswer(
+  answer: unknown,
+  passages: FoundPassage[],
+  message: string,
+  isLastRound: boolean,
+): Decision {
   const input = submitAnswerSchema.safeParse(answer);
   if (!input.success) return reject('The input does not match the description of the tool.');
   const { kind, text } = input.data;
@@ -245,9 +266,22 @@ function checkAnswer(answer: unknown, passages: FoundPassage[], message: string)
     result: { outcome, text, sources, handoverReason: null, form: null, formValue: null },
   });
 
-  const claim = findUnprovenClaim(text, [message, ...passages.map((passage) => passage.text)]);
+  if (INTERNAL_WORDS.test(text) && !passages.some((passage) => INTERNAL_WORDS.test(passage.text))) {
+    return reject('Do not mention passages. When they do not contain the answer, call hand_over.');
+  }
+  // A right answer in the wrong script is still better than none.
+  if (!isLastRound && isOtherScript(message, text)) {
+    return reject('Reply in the language and script of the latest message of the customer.');
+  }
+  const claim = findUnprovenClaim(
+    text,
+    [message, ...passages.map((passage) => passage.text)],
+    input.data.sources.map(({ quote }) => quote),
+  );
   if (claim) {
-    return reject(`${JSON.stringify(claim)} is not in the passages. Leave it out or hand over.`);
+    return reject(
+      `${JSON.stringify(claim)} is not in the passages, and does not follow from the numbers in your quotes. Quote every number that you calculate with, or leave it out.`,
+    );
   }
   if (kind === 'conversation') {
     const holdsFacts = text.length > MAX_CONVERSATION_LENGTH || /\p{Nd}/u.test(text);
@@ -281,14 +315,16 @@ function checkAnswer(answer: unknown, passages: FoundPassage[], message: string)
 
 const reject = (problem: string): Decision => ({ type: 'reject', problem });
 
+/** A limit does not end within a second, and then the service names a time to wait. */
+const canRetry = (error: AiError, signal: AbortSignal) =>
+  error.temporary && error.retryAfterMs === undefined && !signal.aborted;
+
 /** A short failure should not reach the customer. */
 async function retryOnce<T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
-    const canRetry = error instanceof AiError && error.temporary && !signal.aborted;
-    // A limit does not end within a second.
-    if (!canRetry || error.retryAfterMs !== undefined) throw error;
+    if (!(error instanceof AiError) || !canRetry(error, signal)) throw error;
     await sleep(RETRY_AFTER_MS);
     return work();
   }
