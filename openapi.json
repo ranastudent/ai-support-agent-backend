@@ -2846,6 +2846,30 @@
                               }
                             ]
                           },
+                          "inputTokens": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "outputTokens": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "tools": {
                             "type": "array",
                             "items": {
@@ -2881,6 +2905,8 @@
                           "handoverReason",
                           "model",
                           "latencyMs",
+                          "inputTokens",
+                          "outputTokens",
                           "tools"
                         ],
                         "additionalProperties": false
