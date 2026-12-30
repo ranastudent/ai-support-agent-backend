@@ -1,5 +1,6 @@
 import type { AuthService } from '../src/auth/service.js';
 import { createAccessTokens } from '../src/auth/tokens.js';
+import type { DocumentService } from '../src/documents/service.js';
 import { createApp, type AppDependencies } from '../src/http/app.js';
 import { createLogger } from '../src/lib/logger.js';
 
@@ -16,6 +17,7 @@ export function buildApp({
     corsOrigins: [DASHBOARD],
     checks: { database: () => Promise.resolve(), redis: null },
     auth: { service, accessTokens, secureCookies: true },
+    documents: { service: {} as DocumentService, wakeRunner: () => undefined },
     ...overrides,
   });
 }
