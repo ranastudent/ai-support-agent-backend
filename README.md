@@ -58,7 +58,7 @@ Known limits: the email of a password account is verified only by connecting Goo
 
 1. The upload is checked and its text is read at once, so a file that cannot be used is refused with a reason. The original file is not kept.
 2. The text is split into passages of about 450 tokens. A passage never spans two pages, and a CSV row stays in one piece. The token count is an estimate.
-3. A job runner inside the API sends the passages to Gemini (`gemini-embedding-2`, 768 dimensions) and stores the vectors. Its state is in Postgres, so work that a restart interrupts continues without sending a passage twice. When Gemini is busy, the runner waits longer after each try and gives up after ten.
+3. A job runner inside the API sends the passages to Gemini (`gemini-embedding-2`, 768 dimensions) and stores the vectors. Its state is in Postgres, so work that a restart interrupts continues without sending a passage twice. When Gemini is busy, the runner waits longer after each try, at most an hour, and gives up after about 25 hours. The daily limit of Gemini resets in that time.
 
 The runner does not poll. It looks for work at startup and after an upload, because constant queries would keep the free database awake.
 
@@ -68,7 +68,7 @@ A PDF is read in a separate thread with a time limit and a memory limit, so a ba
 
 **Do not upload private or personal information.** Google may use text sent to its free plan to improve its products.
 
-Known limits: scanned PDFs are refused because there is no text recognition, and tables in a PDF become plain lines. All documents share about 75 passages per minute, so one full document takes about 4 minutes and others wait for it.
+Known limits: scanned PDFs are refused because there is no text recognition, and tables in a PDF become plain lines. Bengali text in a PDF is often read wrongly, because a PDF stores the letters in the order they are drawn. A TXT or CSV file keeps it correct. All documents share about 75 passages per minute, so one full document takes about 4 minutes and others wait for it.
 
 ## Changing the API
 
