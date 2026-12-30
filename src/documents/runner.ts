@@ -8,7 +8,8 @@ import type { Prisma } from '../generated/prisma/client.js';
 const BATCH_SIZE = 20;
 /** With the batch that goes first, any minute stays below 100. The free plan has a low limit. */
 const PASSAGES_PER_MINUTE = 75;
-const MAX_ATTEMPTS = 10;
+/** With the delays below this takes about 25 hours. The daily limit of Gemini resets in that time. */
+const MAX_ATTEMPTS = 32;
 const FIRST_DELAY_MS = 30_000;
 const MAX_DELAY_MS = 60 * 60_000;
 const DATABASE_RETRY_MS = 60_000;
