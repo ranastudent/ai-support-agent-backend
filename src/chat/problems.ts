@@ -1,0 +1,16 @@
+import { HttpError } from '../http/errors.js';
+
+const PROBLEMS = {
+  widget_not_found: [404, 'This chat does not exist.'],
+  website_not_allowed: [403, 'This chat may not be used on this website.'],
+  region_unavailable: [451, 'The live chat is not available in your region.'],
+  chat_expired: [401, 'This chat has ended. Please start a new one.'],
+  chat_unavailable: [503, 'The chat is not available at the moment.'],
+  still_answering: [409, 'Please wait for the answer to your last message.'],
+  conversation_not_found: [404, 'This conversation does not exist.'],
+} as const satisfies Record<string, readonly [number, string]>;
+
+export function chatProblem(code: keyof typeof PROBLEMS): HttpError {
+  const [status, message] = PROBLEMS[code];
+  return new HttpError(status, code, message);
+}
