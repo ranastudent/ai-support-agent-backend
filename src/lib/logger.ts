@@ -17,6 +17,7 @@ const SECRET_KEYS = [
   'DIRECT_URL',
   'REDIS_URL',
   'JWT_SECRET',
+  'GEMINI_API_KEY',
 ];
 
 /** Removes known secret values and URL passwords from a finished log line. */

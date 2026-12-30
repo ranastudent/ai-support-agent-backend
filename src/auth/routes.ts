@@ -8,7 +8,7 @@ import {
 } from 'express';
 import { clientAddresses, pseudonym } from '../http/client-address.js';
 import { HttpError, parseBody } from '../http/errors.js';
-import { createRateLimiter, type RateLimiter } from '../http/rate-limit.js';
+import { createRateLimiter, enforceLimit } from '../http/rate-limit.js';
 import type { GoogleIdentity, VerifyGoogle } from './google.js';
 import { getIdentity, requireLogin } from './require-login.js';
 import { googleLinkSchema, googleLoginSchema, loginSchema, signupSchema } from './schemas.js';
@@ -40,8 +40,8 @@ export function createAuthRouter(deps: AuthDependencies) {
 
   function limitCaller(req: Request) {
     const addresses = clientAddresses(req, clientIpHeader);
-    limit(attemptsPerConnection, addresses.connection);
-    limit(attemptsPerVisitor, addresses.visitor);
+    enforceLimit(attemptsPerConnection, addresses.connection);
+    enforceLimit(attemptsPerVisitor, addresses.visitor);
     return addresses;
   }
 
@@ -113,7 +113,7 @@ export function createAuthRouter(deps: AuthDependencies) {
   router.post('/auth/login', async (req, res) => {
     const input = parseBody(loginSchema, req.body);
     const { connection, visitor } = limitCaller(req);
-    limit(attemptsPerEmail, input.email);
+    enforceLimit(attemptsPerEmail, input.email);
     const session = await service.logIn(input);
     if (!session) {
       req.log.info(
@@ -207,13 +207,4 @@ export function createAuthRouter(deps: AuthDependencies) {
 
 function readCookie(req: Request): string | undefined {
   return parseCookie(req.headers.cookie ?? '')[COOKIE];
-}
-
-function limit(limiter: RateLimiter, key: string) {
-  const retryAfterSeconds = limiter.hit(key);
-  if (retryAfterSeconds !== null) {
-    throw new HttpError(429, 'too_many_attempts', 'Too many attempts. Please try again later.', {
-      retryAfterSeconds,
-    });
-  }
 }

@@ -8,7 +8,7 @@ const optionalText = z
 
 const isPostgresUrl = (value: string) => /^postgres(ql)?:\/\//.test(value);
 
-const envSchema = z.object({
+const variables = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -26,6 +26,10 @@ const envSchema = z.object({
         .filter(Boolean),
     ),
   JWT_SECRET: z.string({ error: 'is required' }).min(32, 'must have at least 32 characters'),
+  /** `fake` makes vectors without any service, for development and tests. */
+  AI_PROVIDER: z.enum(['gemini', 'fake']).default('gemini'),
+  /** Without it, documents cannot be uploaded. */
+  GEMINI_API_KEY: optionalText,
   /** Without it, login with Google is turned off. */
   GOOGLE_CLIENT_ID: optionalText,
   /** A header with the visitor's address that the host always sets itself. */
@@ -35,6 +39,11 @@ const envSchema = z.object({
     'must start with redis:// or rediss://',
   ),
 });
+
+const envSchema = variables.refine(
+  (env) => env.NODE_ENV !== 'production' || env.AI_PROVIDER !== 'fake',
+  { path: ['AI_PROVIDER'], error: 'must not be "fake" in production' },
+);
 
 export type Env = z.infer<typeof envSchema>;
 
