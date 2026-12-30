@@ -1,10 +1,14 @@
 import 'dotenv/config';
+import { createEmbeddings } from './ai/provider.js';
 import { createGoogleVerifier } from './auth/google.js';
 import { createAuthService } from './auth/service.js';
 import { createAccessTokens } from './auth/tokens.js';
 import { loadEnv, type Env } from './config/env.js';
 import { createDatabase } from './db/client.js';
 import { createRedis } from './db/redis.js';
+import { extractPassages } from './documents/extract.js';
+import { createDocumentRunner } from './documents/runner.js';
+import { createDocumentService } from './documents/service.js';
 import { createApp } from './http/app.js';
 import { createLogger } from './lib/logger.js';
 
@@ -20,10 +24,13 @@ function readEnvOrExit(): Env {
 const env = readEnvOrExit();
 const logger = createLogger({
   level: env.LOG_LEVEL,
-  secrets: [env.DATABASE_URL, env.REDIS_URL, env.JWT_SECRET],
+  secrets: [env.DATABASE_URL, env.REDIS_URL, env.JWT_SECRET, env.GEMINI_API_KEY],
 });
 const database = createDatabase(env.DATABASE_URL);
 const redis = createRedis(env.REDIS_URL, logger);
+
+const embeddings = createEmbeddings(env);
+const runner = embeddings && createDocumentRunner({ database, embeddings, logger });
 
 const app = createApp({
   logger,
@@ -39,6 +46,10 @@ const app = createApp({
     clientIpHeader: env.CLIENT_IP_HEADER,
     secureCookies: env.NODE_ENV === 'production',
   },
+  documents: {
+    service: createDocumentService(database, extractPassages),
+    wakeRunner: runner && runner.wake,
+  },
 });
 
 const server = app.listen(env.PORT, (error) => {
@@ -47,6 +58,7 @@ const server = app.listen(env.PORT, (error) => {
     process.exit(1);
   }
   logger.info({ port: env.PORT }, 'Server started');
+  runner?.wake();
 });
 
 let stopping = false;
@@ -58,9 +70,10 @@ function shutDown(signal: string) {
   // Exit anyway if a connection refuses to close.
   setTimeout(() => process.exit(1), 10_000).unref();
 
+  const runnerStopped = Promise.resolve(runner?.stop());
   server.close(() => {
     redis?.disconnect();
-    void database.$disconnect().finally(() => process.exit(0));
+    void runnerStopped.then(() => database.$disconnect()).finally(() => process.exit(0));
   });
 }
 

@@ -7,6 +7,8 @@ import {
   sessionSchema,
   signupSchema,
 } from '../auth/schemas.js';
+import { unusableFileCodes } from '../documents/problems.js';
+import { documentListSchema, documentSchema } from '../documents/schemas.js';
 import { errorSchema } from '../http/errors.js';
 import { healthSchema, statusSchema } from '../http/status.js';
 
@@ -23,6 +25,13 @@ const json = (schema: z.ZodType, description: string) => ({
 const input = (schema: z.ZodType) => ({ required: true, content: toBody(schema, 'input') });
 const error = (description: string) => json(errorSchema, description);
 
+const accessToken = [{ accessToken: [] }];
+const documentId = {
+  name: 'id',
+  in: 'path',
+  required: true,
+  schema: { type: 'string', format: 'uuid' },
+};
 const refreshCookie = [{ refreshCookie: [] }];
 
 /** Describes the public API. The frontend generates its types from this. */
@@ -134,6 +143,68 @@ export const openApiDocument = {
         responses: {
           200: json(accountSchema, 'The account'),
           401: error('Not logged in'),
+        },
+      },
+    },
+    '/api/v1/documents': {
+      get: {
+        operationId: 'listDocuments',
+        summary: 'All documents of the business, newest first',
+        security: accessToken,
+        responses: {
+          200: json(documentListSchema, 'The documents'),
+          401: error('Not logged in'),
+        },
+      },
+      post: {
+        operationId: 'uploadDocument',
+        summary: 'Upload a PDF, TXT, Markdown or CSV file of at most 10 MB',
+        security: accessToken,
+        parameters: [{ name: 'filename', in: 'query', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/octet-stream': { schema: { type: 'string', format: 'binary' } },
+          },
+        },
+        responses: {
+          201: json(documentSchema, 'Saved. It is processed in the background.'),
+          400: error('The name of the file is missing'),
+          401: error('Not logged in'),
+          409: error('`already_uploaded` or `document_limit`'),
+          413: error('`file_too_large`'),
+          415: error('`unsupported_type`'),
+          422: error(`The file cannot be used: ${unusableFileCodes}`),
+          429: error('Too many uploads'),
+          503: error('`documents_unavailable`, or `uploads_busy` with files of others'),
+        },
+      },
+    },
+    '/api/v1/documents/{id}': {
+      delete: {
+        operationId: 'deleteDocument',
+        summary: 'Delete a document and its text',
+        security: accessToken,
+        parameters: [documentId],
+        responses: {
+          204: { description: 'Deleted' },
+          401: error('Not logged in'),
+          404: error('`document_not_found`'),
+        },
+      },
+    },
+    '/api/v1/documents/{id}/retry': {
+      post: {
+        operationId: 'retryDocument',
+        summary: 'Try a failed document again',
+        security: accessToken,
+        parameters: [documentId],
+        responses: {
+          200: json(documentSchema, 'It is waiting again'),
+          401: error('Not logged in'),
+          404: error('`document_not_found`'),
+          409: error('`document_not_failed`'),
+          503: error('`documents_unavailable`'),
         },
       },
     },

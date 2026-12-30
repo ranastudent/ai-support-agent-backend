@@ -2,7 +2,7 @@
 
 API for a support agent that answers customers from a business's own documents and shows its sources.
 
-**Status: phase 2 of 8.** Businesses can sign up and log in, and their data is kept apart. Document upload and AI answers are not built yet.
+**Status: phase 3 of 8.** Businesses can sign up, log in and upload documents, which are prepared for the search. The search and the AI answers are not built yet.
 
 - Frontend: https://github.com/ranastudent/ai-support-agent-frontend
 - Live API: https://ai-support-agent-api-21ay.onrender.com/health
@@ -11,6 +11,7 @@ API for a support agent that answers customers from a business's own documents a
 
 - A business signs up, logs in, stays logged in and logs out.
 - Signup and login also work with a Google account, when `GOOGLE_CLIENT_ID` is set.
+- A business uploads PDF, TXT, Markdown and CSV files, sees their status, and can retry or delete them.
 - One business cannot see or change another's data. The database enforces it, not only the code.
 - Startup stops with a clear message when an environment variable is missing or wrong.
 - `GET /health` says whether the server process is running.
@@ -20,7 +21,7 @@ API for a support agent that answers customers from a business's own documents a
 
 ## Stack
 
-Node.js 24, TypeScript, Express, PostgreSQL with pgvector (Neon), Prisma, Redis (optional), Vitest.
+Node.js 24, TypeScript, Express, PostgreSQL with pgvector (Neon), Prisma, Redis (optional), Gemini embeddings, unpdf, Vitest.
 
 ## Run it locally
 
@@ -29,7 +30,8 @@ You need Node.js 24 and a free [Neon](https://neon.com) project. Docker is not n
 1. `npm install`
 2. Copy `.env.example` to `.env` and follow the notes in it to fill in `DIRECT_URL`, `DATABASE_URL` and `JWT_SECRET`.
 3. `npm run db:deploy` creates the tables and the limited database login the API uses.
-4. `npm run dev` starts the API at http://localhost:4000.
+4. To upload documents, also set `GEMINI_API_KEY`, or set `AI_PROVIDER=fake` to try it without a key.
+5. `npm run dev` starts the API at http://localhost:4000.
 
 ## Commands
 
@@ -51,6 +53,22 @@ You need Node.js 24 and a free [Neon](https://neon.com) project. Docker is not n
 - **Guessing:** 10 login attempts per email, and 30 signup, login or Google attempts per visitor and 300 per connecting address, in 15 minutes. The counters are in memory, so a restart clears them.
 
 Known limits: the email of a password account is verified only by connecting Google, so someone can sign up with an email that is not theirs. There is no password reset, a Google account cannot add a password later, and signup reveals whether an email already has an account. After logout, an access token that was already issued works until it expires.
+
+## How documents are processed
+
+1. The upload is checked and its text is read at once, so a file that cannot be used is refused with a reason. The original file is not kept.
+2. The text is split into passages of about 450 tokens. A passage never spans two pages, and a CSV row stays in one piece. The token count is an estimate.
+3. A job runner inside the API sends the passages to Gemini (`gemini-embedding-2`, 768 dimensions) and stores the vectors. Its state is in Postgres, so work that a restart interrupts continues without sending a passage twice. When Gemini is busy, the runner waits longer after each try and gives up after ten.
+
+The runner does not poll. It looks for work at startup and after an upload, because constant queries would keep the free database awake.
+
+Limits: 10 MB and 100 pages per file, 300 passages per document, 20 documents per business, 10 uploads per hour per business and 3 at the same moment for everyone.
+
+A PDF is read in a separate thread with a time limit and a memory limit, so a bad file cannot block or crash the API. Measured on Windows with the built server: a PDF of 9.9 MB with 100 pages raised its peak memory from 122 MB to 150 MB, three uploads at once to 179 MB, and a PDF made to use up memory was stopped at 409 MB. The free server has 512 MB.
+
+**Do not upload private or personal information.** Google may use text sent to its free plan to improve its products.
+
+Known limits: scanned PDFs are refused because there is no text recognition, and tables in a PDF become plain lines. All documents share about 75 passages per minute, so one full document takes about 4 minutes and others wait for it.
 
 ## Changing the API
 

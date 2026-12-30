@@ -1,3 +1,5 @@
+import { HttpError } from './errors.js';
+
 type Entry = { count: number; resetAt: number };
 
 const MAX_KEYS = 10_000;
@@ -44,3 +46,13 @@ export function createRateLimiter({ limit, windowMs }: { limit: number; windowMs
 }
 
 export type RateLimiter = ReturnType<typeof createRateLimiter>;
+
+/** Counts one event and refuses the request when the key is over its limit. */
+export function enforceLimit(limiter: RateLimiter, key: string) {
+  const retryAfterSeconds = limiter.hit(key);
+  if (retryAfterSeconds !== null) {
+    throw new HttpError(429, 'too_many_attempts', 'Too many attempts. Please try again later.', {
+      retryAfterSeconds,
+    });
+  }
+}

@@ -28,13 +28,19 @@ describe('loadEnv', () => {
     expect(load).not.toThrow(/too-short/);
   });
 
-  it.each(['REDIS_URL', 'GOOGLE_CLIENT_ID'] as const)(
+  it.each(['REDIS_URL', 'GOOGLE_CLIENT_ID', 'GEMINI_API_KEY'] as const)(
     'treats a missing or empty %s as not set',
     (name) => {
       expect(loadEnv({ ...REQUIRED })[name]).toBeUndefined();
       expect(loadEnv({ ...REQUIRED, [name]: '' })[name]).toBeUndefined();
     },
   );
+
+  it('refuses the fake AI provider in production', () => {
+    const load = (NODE_ENV: string) => loadEnv({ ...REQUIRED, NODE_ENV, AI_PROVIDER: 'fake' });
+    expect(load('development').AI_PROVIDER).toBe('fake');
+    expect(() => load('production')).toThrow(/AI_PROVIDER: must not be "fake"/);
+  });
 
   it('splits CORS_ORIGINS and removes trailing slashes', () => {
     const env = loadEnv({ ...REQUIRED, CORS_ORIGINS: 'https://a.com/, https://b.com' });
