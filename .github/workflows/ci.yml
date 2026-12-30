@@ -62,3 +62,57 @@ jobs:
         env:
           DIRECT_URL: ${{ env.TEST_DATABASE_URL }}
       - run: npm run build
+
+  # Starts the container the way a server would. Only `main` puts it into the registry.
+  image:
+    name: image
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: app
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci -d app"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --tag "$IMAGE:latest" --tag "$IMAGE:$GITHUB_SHA" .
+      - name: The container sets up a database and answers
+        env:
+          # Throwaway values that exist only during this run.
+          DIRECT_URL: postgresql://ci:ci@localhost:5432/app
+          DATABASE_URL: postgresql://app_user:throwaway-password@localhost:5432/app
+          JWT_SECRET: only-for-this-run-only-for-this-run-only
+        run: |
+          options="--network host --env DIRECT_URL --env DATABASE_URL --env JWT_SECRET"
+          docker run --rm $options "$IMAGE:latest" npm run setup:prod
+          docker run --detach --name api $options "$IMAGE:latest"
+          for try in $(seq 20); do
+            curl --silent --fail http://localhost:4000/api/v1/status && exit 0
+            sleep 1
+          done
+          docker logs api
+          exit 1
+      - name: Store the image
+        if: github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push --all-tags "$IMAGE"
