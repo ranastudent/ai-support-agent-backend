@@ -1,5 +1,5 @@
 import { readdirSync, writeFileSync } from 'node:fs';
-import { QUESTIONS } from './questions.js';
+import { check, QUESTIONS } from './questions.js';
 import { readRun, type Answer, type Run } from './results.js';
 
 /**
@@ -21,8 +21,13 @@ const runs = readdirSync('eval/reports')
   .filter((run) => run !== null);
 const finished = runs.filter(({ answers }) => answers.every(({ review }) => review));
 
-const kindOf = ({ id }: Answer) => QUESTIONS.find((question) => question.id === id)?.kind;
-const isHeld = ({ id }: Answer) => !!QUESTIONS.find((question) => question.id === id)?.held;
+function questionOf({ id }: Answer) {
+  const question = QUESTIONS.find((other) => other.id === id);
+  if (!question) throw new Error(`There is no question ${id}`);
+  return question;
+}
+const kindOf = (answer: Answer) => questionOf(answer).kind;
+const isHeld = (answer: Answer) => !!questionOf(answer).held;
 
 function share(answers: Answer[], isGood: (answer: Answer) => boolean): string {
   if (answers.length === 0) return '–';
@@ -66,7 +71,7 @@ function summarize({ answers }: Run): [string, string][] {
       'Grounded, of the replies that state facts',
       share(claims, ({ review }) => !!review?.grounded),
     ],
-    ['Passed the automatic check', share(answers, ({ passed }) => passed)],
+    ['Passed the automatic check', share(answers, (answer) => check(questionOf(answer), answer))],
     ['Median time', seconds(percentile(times, 0.5))],
     ['95th percentile of the time', seconds(percentile(times, 0.95))],
     [
@@ -82,8 +87,8 @@ const cell = (text: string) => text.replace(/\s+/g, ' ').replaceAll('|', '\\|');
 
 function describe(run: Run): string {
   const rows = run.answers.map((answer) => {
-    const question = QUESTIONS.find(({ id }) => id === answer.id);
-    const asked = question?.steps
+    const question = questionOf(answer);
+    const asked = question.steps
       .map((step) => (typeof step === 'string' ? step : `[form: ${step.orderNumber}]`))
       .join(' → ');
     const verdict = [
@@ -92,7 +97,7 @@ function describe(run: Run): string {
       answer.review?.note,
     ];
     const form = answer.form ? ` [${answer.form.type} form]` : '';
-    return `| ${answer.id}${question?.held ? ' (held)' : ''} | ${cell(asked ?? '')} | ${cell(answer.reply)}${form} | ${verdict
+    return `| ${answer.id}${question.held ? ' (held)' : ''} | ${cell(asked)} | ${cell(answer.reply)}${form} | ${verdict
       .filter(Boolean)
       .map((text) => cell(String(text)))
       .join('; ')} |`;

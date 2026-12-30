@@ -75,6 +75,10 @@ describe('agent', () => {
     ['a quote from an unknown passage', facts('return shoes within 14 days', 'x', 'P2')],
     ['a quote that is too short to prove anything', facts('14')],
     ['facts without a source', calls('submit_answer', { kind: 'facts', text: 'x', sources: [] })],
+    [
+      'a word that a customer does not know',
+      facts('return shoes within 14 days', 'The passages say so.'),
+    ],
     ['a number in a reply that claims to have no facts', chat('You have 30 days.')],
     ['a long reply without a source', chat('word '.repeat(80))],
     ['input of the wrong form', calls('submit_answer', { text: 5 })],
@@ -238,10 +242,49 @@ describe('a second model', () => {
     expect(askBackup.mock.calls[0]?.[0].turns).toHaveLength(1);
   });
 
+  it('leaves a second chance to the first one when both are busy', async () => {
+    ask
+      .mockRejectedValueOnce(new AiError('503', true))
+      .mockResolvedValue(facts('Bring the receipt'));
+    expect(await send()).toMatchObject({ outcome: 'answered', model: 'test', requests: 3 });
+  });
+
+  it('does not ask a model again after a limit', async () => {
+    ask.mockRejectedValue(new AiError('429', true, 30_000));
+    askBackup.mockReset().mockRejectedValue(new AiError('400', false));
+    expect(await send()).toMatchObject({ handoverReason: 'ai_unavailable', requests: 2 });
+  });
+
   it('is not asked when the first one hands over', async () => {
     ask.mockResolvedValue(calls('hand_over', { reason: 'not_in_documents' }));
     await send();
     expect(askBackup).not.toHaveBeenCalled();
+  });
+});
+
+describe('the script of a reply', () => {
+  const bengali = facts('return shoes within 14 days', '১৪ দিনের মধ্যে।');
+  const english = facts('return shoes within 14 days');
+
+  it.each([
+    ['Can I return shoes?', bengali, english],
+    ['juta ferot deya jay?', bengali, english],
+    ['জুতা ফেরত দেওয়া যায়?', english, bengali],
+  ])('is corrected for: %s', async (message, wrong, right) => {
+    ask.mockResolvedValueOnce(wrong).mockResolvedValueOnce(right);
+    const reply = await send(message);
+    expect(reply).toMatchObject({ outcome: 'answered', requests: 2 });
+    expect(reply.toolCalls).toHaveLength(1);
+  });
+
+  it('does not cost the customer the answer', async () => {
+    ask.mockResolvedValue(bengali);
+    expect(await send()).toMatchObject({ outcome: 'answered', requests: 3 });
+  });
+
+  it('may contain names in the other script', async () => {
+    ask.mockResolvedValue(facts('return shoes within 14 days', 'The shop is called মেঘলা.'));
+    expect((await send()).requests).toBe(1);
   });
 });
 
@@ -259,6 +302,17 @@ describe('findUnprovenClaim', () => {
     ['It takes 3 to 5 days.', null],
   ])('%s', (answer, claim) => {
     expect(findUnprovenClaim(answer, texts)).toBe(claim);
+  });
+
+  it.each([
+    ['Two sets cost 3700 taka.', ['Tea set: 1850 taka'], null],
+    ['দুটো মিলে ১১৫০ টাকা।', ['Glass teapot: 1100 taka', 'Gift wrapping costs 50 taka'], null],
+    ['মোট ১৬৩০০ টাকা।', ['ফি ১৫০০০ টাকা', 'বই ৮০০ টাকা', 'ভর্তি ফি ৫০০ টাকা'], null],
+    ['You pay 7,225 taka.', ['Fee: 8500 taka', 'Students get 15 percent off'], null],
+    ['Two sets cost 3800 taka.', ['Tea set: 1850 taka'], '3800'],
+    ['Two sets cost 3700 taka.', [], '3700'],
+  ])('calculates: %s', (answer, quotes, claim) => {
+    expect(findUnprovenClaim(answer, [], quotes)).toBe(claim);
   });
 
   it('refuses the answer, even with a real quote', async () => {

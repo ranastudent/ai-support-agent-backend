@@ -17,8 +17,6 @@ const answerSchema = z.object({
   outputTokens: z.number(),
   /** How often the AI service gave no answer before this one. */
   unavailable: z.number(),
-  /** Of the search for words. */
-  passed: z.boolean(),
   /** Of a reader. `grounded` is null when the reply claims nothing about the business. */
   review: z
     .object({ correct: z.boolean(), grounded: z.boolean().nullable(), note: z.string().optional() })
