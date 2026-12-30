@@ -15,6 +15,9 @@ services:
         value: production
       - key: CORS_ORIGINS
         value: https://ai-support-agent-web.onrender.com
+      # Cloudflare, in front of Render, always sets this header itself.
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
       # Render creates this value once and keeps it.
       - key: JWT_SECRET
         generateValue: true

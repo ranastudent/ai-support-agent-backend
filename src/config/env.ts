@@ -26,6 +26,8 @@ const envSchema = z.object({
         .filter(Boolean),
     ),
   JWT_SECRET: z.string({ error: 'is required' }).min(32, 'must have at least 32 characters'),
+  /** A header with the visitor's address that the host always sets itself. */
+  CLIENT_IP_HEADER: optionalText,
   REDIS_URL: optionalText.refine(
     (value) => value === undefined || /^rediss?:\/\//.test(value),
     'must start with redis:// or rediss://',
