@@ -15,6 +15,9 @@ services:
         value: production
       - key: CORS_ORIGINS
         value: https://ai-support-agent-web.onrender.com
+      # Render creates this value once and keeps it.
+      - key: JWT_SECRET
+        generateValue: true
       # Secrets are typed into Render, never into this file.
       - key: DATABASE_URL
         sync: false

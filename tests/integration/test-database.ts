@@ -9,3 +9,10 @@ export function getTestDatabaseUrl(value = process.env.TEST_DATABASE_URL): strin
   }
   return value;
 }
+
+/** The same database, but limited like the live API: every query runs as `app_user`. */
+export function getTestAppUrl(): string {
+  const url = new URL(getTestDatabaseUrl());
+  url.searchParams.set('options', '-c role=app_user');
+  return url.toString();
+}

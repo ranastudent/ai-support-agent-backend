@@ -2,13 +2,15 @@
 
 API for a support agent that answers customers from a business's own documents and shows its sources.
 
-**Status: phase 1 of 8.** The foundation works. Accounts, document upload and AI answers are not built yet.
+**Status: phase 2 of 8.** Businesses can sign up and log in, and their data is kept apart. Document upload and AI answers are not built yet.
 
 - Frontend: https://github.com/ranastudent/ai-support-agent-frontend
 - Live API: https://ai-support-agent-api-21ay.onrender.com/health
 
 ## What works today
 
+- A business signs up, logs in, stays logged in and logs out.
+- One business cannot see or change another's data. The database enforces it, not only the code.
 - Startup stops with a clear message when an environment variable is missing or wrong.
 - `GET /health` says whether the server process is running.
 - `GET /api/v1/status` says whether the database and Redis are reachable.
@@ -24,8 +26,8 @@ Node.js 24, TypeScript, Express, PostgreSQL with pgvector (Neon), Prisma, Redis 
 You need Node.js 24 and a free [Neon](https://neon.com) project. Docker is not needed.
 
 1. `npm install`
-2. Copy `.env.example` to `.env`. Fill in `DATABASE_URL` and `DIRECT_URL` from your Neon project.
-3. `npm run db:deploy` creates the tables.
+2. Copy `.env.example` to `.env` and follow the notes in it to fill in `DIRECT_URL`, `DATABASE_URL` and `JWT_SECRET`.
+3. `npm run db:deploy` creates the tables and the limited database login the API uses.
 4. `npm run dev` starts the API at http://localhost:4000.
 
 ## Commands
@@ -39,6 +41,15 @@ You need Node.js 24 and a free [Neon](https://neon.com) project. Docker is not n
 | `npm run build`            | Compiles to `dist/`                                                                       |
 | `npm run openapi`          | Rewrites `openapi.json`, which the frontend copies                                        |
 
+## How accounts are protected
+
+- **Tenant isolation:** every table has a row-level security policy. The API logs in to Postgres as `app_user`, which cannot bypass the policies, and names the tenant at the start of each transaction. Without a tenant, every table looks empty. A test fails if a new table has no policy.
+- **Passwords:** hashed with scrypt and a random salt.
+- **Login:** a 15-minute access token, plus a refresh token in a cookie that scripts cannot read. The refresh token changes on every use. Using an old one again ends the session.
+- **Guessing:** 10 login attempts per email and 30 signup or login attempts per address in 15 minutes. The counters are in memory, so a restart clears them.
+
+Known limits: email addresses are not verified, there is no password reset, and signup reveals whether an email already has an account. After logout, an access token that was already issued works until it expires.
+
 ## Changing the API
 
 1. Change the code, then run `npm run openapi`.
@@ -49,4 +60,4 @@ A change must not break the frontend version that is already live.
 
 ## Deployment
 
-Render web service on the free plan, deployed from `main` after CI passes. It sleeps after 15 idle minutes, so the first request can take about a minute.
+Render web service on the free plan, deployed from `main` after CI passes. Each deploy runs the migrations with `DIRECT_URL`, checks the limited login in `DATABASE_URL`, and then starts the API. It sleeps after 15 idle minutes, so the first request can take about a minute.

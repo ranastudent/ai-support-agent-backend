@@ -1,24 +1,16 @@
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../src/http/app.js';
-import { statusSchema, type StatusChecks } from '../../src/http/status.js';
+import { statusSchema } from '../../src/http/status.js';
 import { createLogger } from '../../src/lib/logger.js';
+import { buildApp } from '../build-app.js';
 
 const ok = () => Promise.resolve();
 const down = () => Promise.reject(new Error('connection refused'));
 
-function buildApp(checks: Partial<StatusChecks> = {}) {
-  return createApp({
-    logger: createLogger({ level: 'silent' }),
-    corsOrigins: ['https://dashboard.example.com'],
-    checks: { database: ok, redis: null, ...checks },
-  });
-}
-
 describe('GET /health', () => {
   it('answers without touching the database', async () => {
     const database = vi.fn(ok);
-    const response = await request(buildApp({ database })).get('/health');
+    const response = await request(buildApp({ checks: { database, redis: null } })).get('/health');
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: 'ok' });
     expect(database).not.toHaveBeenCalled();
@@ -39,7 +31,9 @@ describe('GET /api/v1/status', () => {
     ['the database', { database: down }, { database: 'down', redis: 'disabled' }],
     ['Redis', { redis: down }, { database: 'ok', redis: 'down' }],
   ])('returns 503 when %s is down, without the reason', async (_name, checks, expected) => {
-    const response = await request(buildApp(checks)).get('/api/v1/status');
+    const response = await request(
+      buildApp({ checks: { database: ok, redis: null, ...checks } }),
+    ).get('/api/v1/status');
     expect(response.status).toBe(503);
     expect(response.body).toEqual({ status: 'degraded', checks: expected });
   });
@@ -58,13 +52,11 @@ describe('request handling', () => {
 
   it('does not log headers, query values or IP addresses', async () => {
     let logs = '';
-    const app = createApp({
+    const app = buildApp({
       logger: createLogger({
         level: 'info',
         destination: { write: (line) => void (logs += line) },
       }),
-      corsOrigins: [],
-      checks: { database: ok, redis: null },
     });
     await request(app).get('/api/v1/status?code=private-1').set('X-Custom', 'private-2');
     expect(logs).toContain('/api/v1/status');

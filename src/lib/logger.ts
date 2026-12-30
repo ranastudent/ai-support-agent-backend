@@ -16,6 +16,7 @@ const SECRET_KEYS = [
   'DATABASE_URL',
   'DIRECT_URL',
   'REDIS_URL',
+  'JWT_SECRET',
 ];
 
 /** Removes known secret values and URL passwords from a finished log line. */
