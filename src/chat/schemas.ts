@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { readContact } from '../lib/contact.js';
 import { widgetLookSchema } from '../widget/schemas.js';
 
 export const startChatSchema = z.object({
@@ -15,17 +16,28 @@ export const chatStartedSchema = z.object({
   ...widgetLookSchema.shape,
 });
 
-export const sendMessageSchema = z.object({
-  text: z
-    .string({ error: 'Write a message first.' })
-    // Postgres cannot store the NUL character.
+/** Text that a customer types. Postgres cannot store the NUL character. */
+const typedText = (max: number, empty: string) =>
+  z
+    .string({ error: empty })
     .transform((text) => text.replaceAll('\0', '').trim())
-    .pipe(
-      z
-        .string()
-        .min(1, 'Write a message first.')
-        .max(1000, 'A message can have 1000 characters at most.'),
-    ),
+    .pipe(z.string().min(1, empty).max(max, `Use ${max} characters at most.`));
+
+export const sendMessageSchema = z.object({ text: typedText(1000, 'Write a message first.') });
+
+const contact = typedText(200, 'Enter your email or phone number.').refine(
+  (text) => readContact(text) !== null,
+  'Enter a full email or phone number.',
+);
+
+export const checkOrderFormSchema = z.object({
+  orderNumber: typedText(40, 'Enter the order number.'),
+  contact,
+});
+
+export const ticketFormSchema = z.object({
+  message: typedText(1000, 'Write what you need.'),
+  contact,
 });
 
 const status = z.enum(['open', 'needs_human', 'closed']);
@@ -35,6 +47,13 @@ export const messageSchema = z.object({
   role: z.enum(['customer', 'agent']),
   text: z.string(),
   outcome: z.enum(['answered', 'conversation', 'handover']).nullable(),
+  form: z
+    .object({
+      type: z.enum(['order', 'ticket']),
+      value: z.string().nullable().describe('An order number, or a message to the team'),
+    })
+    .nullable()
+    .describe('A form to show below the message'),
   sources: z.array(
     z.object({ document: z.string(), page: z.number().int().nullable(), quote: z.string() }),
   ),
@@ -55,7 +74,9 @@ export const conversationSchema = z.object({
 
 export const conversationListSchema = z.object({
   conversations: z.array(
-    conversationSchema.extend({ preview: z.string().describe('The start of the last message') }),
+    conversationSchema.extend({
+      preview: z.string().describe('The start of the last message of the customer'),
+    }),
   ),
   needsHuman: z.number().int().describe('How many conversations wait for a person'),
   hasMore: z.boolean(),
@@ -65,8 +86,19 @@ export const conversationDetailSchema = conversationSchema.extend({
   messages: z.array(
     messageSchema.extend({
       handoverReason: z
-        .enum(['not_in_documents', 'asked_for_human', 'not_supported', 'ai_unavailable'])
+        .enum([
+          'not_in_documents',
+          'asked_for_human',
+          'not_supported',
+          'ai_unavailable',
+          'daily_limit',
+        ])
         .nullable(),
+      model: z.string().nullable(),
+      latencyMs: z.number().int().nullable(),
+      tools: z
+        .array(z.object({ name: z.string(), problem: z.string().nullable() }))
+        .describe('Tools the model used, and answers that the checks refused'),
     }),
   ),
 });
@@ -81,6 +113,7 @@ export const listConversationsSchema = z.object({
 export const changeConversationSchema = z.object({ status: z.enum(['open', 'closed']) });
 
 export type MessageInfo = z.output<typeof messageSchema>;
+export type SentMessage = z.output<typeof sentMessageSchema>;
 export type Chat = z.output<typeof chatSchema>;
 export type ConversationList = z.output<typeof conversationListSchema>;
 export type ConversationDetail = z.output<typeof conversationDetailSchema>;

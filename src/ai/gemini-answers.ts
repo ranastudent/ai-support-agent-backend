@@ -3,7 +3,6 @@ import type { AnswerModel, Turn } from './answers.js';
 import { AiError } from './error.js';
 import { askGemini } from './gemini-request.js';
 
-export const DEFAULT_ANSWER_MODEL = 'gemini-3.5-flash-lite';
 const TIMEOUT_MS = 20_000;
 const MAX_OUTPUT_TOKENS = 4_096;
 
@@ -42,7 +41,7 @@ const replySchema = z.object({
     .prefault({}),
 });
 
-export function createGeminiAnswers(apiKey: string, name = DEFAULT_ANSWER_MODEL): AnswerModel {
+export function createGeminiAnswers(apiKey: string, name: string): AnswerModel {
   return {
     name,
     async ask({ rules, turns, tools, signal }) {

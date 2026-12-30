@@ -30,6 +30,8 @@ const variables = z.object({
   AI_PROVIDER: z.enum(['gemini', 'fake']).default('gemini'),
   /** Without it, documents cannot be uploaded and the chat does not answer. */
   GEMINI_API_KEY: optionalText,
+  /** For all businesses together. The free AI plan allows about 500 requests a day per model. */
+  DAILY_ANSWER_LIMIT: z.coerce.number().int().min(0).default(400),
   /** Without it, login with Google is turned off. */
   GOOGLE_CLIENT_ID: optionalText,
   /** A header with the visitor's address that the host always sets itself. */

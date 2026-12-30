@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { AnswerModel, Turn } from './answers.js';
+import type { AnswerModel, Tool, ToolCall, Turn } from './answers.js';
 import { EMBEDDING_DIMENSIONS, type EmbeddingProvider } from './embeddings.js';
 
 /** Free and offline, for tests and development. Texts that share words get similar vectors. */
@@ -23,37 +23,57 @@ function embed(text: string): number[] {
   return vector.map((value) => value / length);
 }
 
-/** Repeats the line of a passage that shares the most words with the question. */
+/**
+ * Repeats the line of a passage that shares the most words with the question. It uses the other
+ * tools when the message has a word such as "order" or "broken".
+ */
 export function createFakeAnswers(): AnswerModel {
   return {
     name: 'fake',
-    ask({ turns }) {
-      const { passages, message } = readRequest(turns.at(-1));
-      const asked = new Set(readWords(message).filter((word) => word.length > 3));
-      const [best] = passages
-        .flatMap(({ id, text }) => text.split('\n').map((line) => ({ id, line })))
-        .map(({ id, line }) => ({
-          id,
-          line,
-          shared: readWords(line).filter((word) => asked.has(word)).length,
-        }))
-        .sort((a, b) => b.shared - a.shared);
-
-      let call;
-      if (/^(hi|hello|thanks)\b/i.test(message)) {
-        call = {
-          name: 'submit_answer',
-          input: { kind: 'conversation', text: 'Hello! How can I help you?', sources: [] },
-        };
-      } else if (best && best.shared > 0) {
-        const sources = [{ passage: best.id, quote: best.line }];
-        call = { name: 'submit_answer', input: { kind: 'facts', text: best.line, sources } };
-      } else {
-        call = { name: 'hand_over', input: { reason: 'not_in_documents' } };
-      }
+    ask({ turns, tools }) {
+      const call = readOrderResult(turns.at(-1)) ?? choose(readRequest(turns.at(-1)), tools);
       return Promise.resolve({ calls: [call], native: null, inputTokens: 0, outputTokens: 0 });
     },
   };
+}
+
+function choose({ passages, message }: ReturnType<typeof readRequest>, tools: Tool[]): ToolCall {
+  if (/^(hi|hello|thanks)\b/i.test(message)) {
+    const text = 'Hello! How can I help you?';
+    return { name: 'submit_answer', input: { kind: 'conversation', text, sources: [] } };
+  }
+  if (/\b(broken|damaged)\b/i.test(message)) {
+    return { name: 'open_ticket', input: { summary: message } };
+  }
+  if (/\bmy order\b/i.test(message) && tools.some(({ name }) => name === 'check_order_status')) {
+    const [number] = /[A-Z]+-\d+/i.exec(message) ?? [];
+    return { name: 'check_order_status', input: { order_number: number } };
+  }
+
+  const asked = new Set(readWords(message).filter((word) => word.length > 3));
+  const [best] = passages
+    .flatMap(({ id, text }) => text.split('\n').map((line) => ({ id, line })))
+    .map(({ id, line }) => ({
+      id,
+      line,
+      shared: readWords(line).filter((word) => asked.has(word)).length,
+    }))
+    .sort((a, b) => b.shared - a.shared);
+  if (!best || best.shared === 0) {
+    return { name: 'hand_over', input: { reason: 'not_in_documents' } };
+  }
+  return answerWith(best.id, best.line);
+}
+
+const answerWith = (passage: string, line: string): ToolCall => ({
+  name: 'submit_answer',
+  input: { kind: 'facts', text: line, sources: [{ passage, quote: line }] },
+});
+
+function readOrderResult(turn: Turn | undefined): ToolCall | null {
+  if (turn?.role !== 'results') return null;
+  const [order] = (turn.results[0]?.result.passages ?? []) as { id: string; text: string }[];
+  return order ? answerWith(order.id, order.text.split('\n')[1] ?? '') : null;
 }
 
 function readRequest(turn: Turn | undefined) {

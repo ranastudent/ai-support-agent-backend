@@ -31,3 +31,8 @@ export function parseBody<T extends z.ZodType>(schema: T, body: unknown): z.outp
   for (const issue of result.error.issues) fields[issue.path.join('.') || 'body'] ??= issue.message;
   throw new HttpError(400, 'invalid_input', 'Some fields need attention.', { fields });
 }
+
+/** Returns null for anything that is not a UUID, which Postgres would refuse. */
+export function readUuid(value: unknown): string | null {
+  return z.uuid().safeParse(value).data ?? null;
+}
