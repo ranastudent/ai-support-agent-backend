@@ -143,6 +143,53 @@ describe('account routes', () => {
     expect((await from('192.0.2.2', '10.0.0.99')).status).toBe(401);
   });
 
+  describe('when the site can forward requests', () => {
+    // The chain that the live API receives through the site. Only the connecting address and
+    // the visitor differ between requests.
+    const throughSite = (visitor: string, connection: string) =>
+      `${visitor}, 198.51.100.1, 198.51.100.1, ${connection}, 198.51.100.2, 10.0.0.1`;
+
+    function setUp() {
+      const app = buildApp({
+        auth: {
+          service: wrongLogin,
+          accessTokens,
+          secureCookies: true,
+          clientIpHeader: 'x-host-ip',
+        },
+      });
+      return async (connection: string, forwardedFor: string) => {
+        const response = await request(app)
+          .post('/api/v1/auth/login')
+          .set('X-Host-Ip', connection)
+          .set('X-Forwarded-For', forwardedFor)
+          .send({ email: `${crypto.randomUUID()}@shop.com`, password: 'guess-guess' });
+        return response.status;
+      };
+    }
+
+    it('limits one visitor of the site whose connecting address keeps changing', async () => {
+      const attempt = setUp();
+      const visit = (visitor: string, i: number) =>
+        attempt(`203.0.113.${i}`, throughSite(visitor, `203.0.113.${i}`));
+      for (let i = 1; i <= 30; i++) expect(await visit('192.0.2.1', i)).toBe(401);
+      expect(await visit('192.0.2.1', 31)).toBe(429);
+      expect(await visit('192.0.2.2', 32)).toBe(401);
+    });
+
+    it('limits a direct caller who forges a new visitor every time', async () => {
+      const attempt = setUp();
+      // The host adds the real address, the edge and an internal hop after the forged part.
+      const forge = (i: number) =>
+        attempt(
+          '192.0.2.1',
+          `10.1.${Math.floor(i / 250)}.${i % 250}, 198.51.100.1, 198.51.100.1, 192.0.2.1, 198.51.100.2, 10.0.0.1`,
+        );
+      for (let i = 1; i <= 300; i++) expect(await forge(i)).toBe(401);
+      expect(await forge(301)).toBe(429);
+    });
+  });
+
   it('logs a failed login without the email or the address', async () => {
     let logs = '';
     const logger = createLogger({

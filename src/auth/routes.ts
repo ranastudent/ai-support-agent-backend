@@ -6,7 +6,7 @@ import {
   type RequestHandler,
   type Response,
 } from 'express';
-import { clientAddress, pseudonym } from '../http/client-address.js';
+import { clientAddresses, pseudonym } from '../http/client-address.js';
 import { HttpError, parseBody } from '../http/errors.js';
 import { createRateLimiter, type RateLimiter } from '../http/rate-limit.js';
 import { getIdentity, requireLogin } from './require-login.js';
@@ -20,7 +20,7 @@ export type AuthDependencies = {
   /** Websites allowed to use the login cookie. */
   allowedOrigins: string[];
   secureCookies: boolean;
-  /** See `clientAddress`. */
+  /** See `clientAddresses`. */
   clientIpHeader?: string;
 };
 
@@ -30,8 +30,16 @@ const WINDOW_MS = 15 * 60 * 1000;
 export function createAuthRouter(deps: AuthDependencies) {
   const { service, accessTokens, allowedOrigins, secureCookies, clientIpHeader } = deps;
   const router = Router();
-  const attemptsPerAddress = createRateLimiter({ limit: 30, windowMs: WINDOW_MS });
+  const attemptsPerConnection = createRateLimiter({ limit: 300, windowMs: WINDOW_MS });
+  const attemptsPerVisitor = createRateLimiter({ limit: 30, windowMs: WINDOW_MS });
   const attemptsPerEmail = createRateLimiter({ limit: 10, windowMs: WINDOW_MS });
+
+  function limitCaller(req: Request) {
+    const addresses = clientAddresses(req, clientIpHeader);
+    limit(attemptsPerConnection, addresses.connection);
+    limit(attemptsPerVisitor, addresses.visitor);
+    return addresses;
+  }
 
   // Scripts cannot read this cookie, and browsers do not send it from other websites.
   const cookieOptions: CookieOptions = {
@@ -68,7 +76,7 @@ export function createAuthRouter(deps: AuthDependencies) {
 
   router.post('/auth/signup', async (req, res) => {
     const input = parseBody(signupSchema, req.body);
-    limit(attemptsPerAddress, clientAddress(req, clientIpHeader));
+    limitCaller(req);
     const session = await service.signUp(input);
     if (!session) {
       throw new HttpError(409, 'email_taken', 'This email already has an account.', {
@@ -80,17 +88,14 @@ export function createAuthRouter(deps: AuthDependencies) {
 
   router.post('/auth/login', async (req, res) => {
     const input = parseBody(loginSchema, req.body);
-    limit(attemptsPerAddress, clientAddress(req, clientIpHeader));
+    const { connection, visitor } = limitCaller(req);
     limit(attemptsPerEmail, input.email);
     const session = await service.logIn(input);
     if (!session) {
-      // `path` shows which header carries the visitor when the site forwards the request.
-      // Remove it once that is confirmed on the live service.
-      const path = (req.get('x-forwarded-for') ?? '')
-        .split(',')
-        .map((hop) => pseudonym(hop.trim()));
-      const address = pseudonym(clientAddress(req, clientIpHeader));
-      req.log.info({ address, path }, 'Login failed');
+      req.log.info(
+        { visitor: pseudonym(visitor), connection: pseudonym(connection) },
+        'Login failed',
+      );
       throw new HttpError(401, 'wrong_login', 'The email or password is not correct.');
     }
     attemptsPerEmail.reset(input.email);
