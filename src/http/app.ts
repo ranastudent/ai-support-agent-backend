@@ -10,6 +10,9 @@ import {
 } from '../chat/conversation-routes.js';
 import { createChatRouter, type ChatDependencies } from '../chat/widget-routes.js';
 import { createDocumentRouter, type DocumentDependencies } from '../documents/routes.js';
+import { createOrderRouter, type OrderDependencies } from '../orders/routes.js';
+import { createTicketRouter, type TicketDependencies } from '../tickets/routes.js';
+import { createUsageRouter, type UsageDependencies } from '../usage/routes.js';
 import { createWidgetRouter, type WidgetDependencies } from '../widget/routes.js';
 import { HttpError } from './errors.js';
 import { getStatus, type StatusChecks } from './status.js';
@@ -21,7 +24,11 @@ export type AppDependencies = {
   auth: Omit<AuthDependencies, 'allowedOrigins'>;
   documents: Omit<DocumentDependencies, 'accessTokens'>;
   widgets: WidgetDependencies['service'];
-  chat: Pick<ChatDependencies, 'tokens'> & Pick<ConversationDependencies, 'service'>;
+  chat: Pick<ChatDependencies, 'tokens' | 'service'>;
+  conversations: ConversationDependencies['service'];
+  orders: OrderDependencies['service'];
+  tickets: TicketDependencies['service'];
+  usage: UsageDependencies['service'];
 };
 
 export function createApp(deps: AppDependencies) {
@@ -65,7 +72,10 @@ export function createApp(deps: AppDependencies) {
   app.use('/api/v1', createAuthRouter({ ...auth, allowedOrigins: corsOrigins }));
   app.use('/api/v1', createDocumentRouter({ ...documents, accessTokens }));
   app.use('/api/v1', createWidgetRouter({ service: widgets, accessTokens }));
-  app.use('/api/v1', createConversationRouter({ service: chat.service, accessTokens }));
+  app.use('/api/v1', createConversationRouter({ service: deps.conversations, accessTokens }));
+  app.use('/api/v1', createOrderRouter({ service: deps.orders, accessTokens }));
+  app.use('/api/v1', createTicketRouter({ service: deps.tickets, accessTokens }));
+  app.use('/api/v1', createUsageRouter({ service: deps.usage, accessTokens }));
   app.use(
     '/api/v1',
     createChatRouter({ ...chat, widgets, ownOrigins: corsOrigins, clientIpHeader }),

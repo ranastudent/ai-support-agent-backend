@@ -13,14 +13,19 @@ import {
   chatStartedSchema,
   conversationDetailSchema,
   conversationListSchema,
+  checkOrderFormSchema,
   sendMessageSchema,
   sentMessageSchema,
   startChatSchema,
+  ticketFormSchema,
 } from '../chat/schemas.js';
 import { unusableFileCodes } from '../documents/problems.js';
 import { documentListSchema, documentSchema } from '../documents/schemas.js';
 import { errorSchema } from '../http/errors.js';
 import { healthSchema, statusSchema } from '../http/status.js';
+import { orderListSchema } from '../orders/schemas.js';
+import { changeTicketSchema, ticketListSchema } from '../tickets/schemas.js';
+import { usageSchema } from '../usage/schemas.js';
 import { changeWidgetSchema, widgetSettingsSchema } from '../widget/schemas.js';
 
 function toBody(schema: z.ZodType, io: 'input' | 'output') {
@@ -288,6 +293,67 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/v1/orders': {
+      get: {
+        operationId: 'listOrders',
+        summary: 'The orders of the business, 100 at most',
+        security: accessToken,
+        responses: {
+          200: json(orderListSchema, 'The orders'),
+          401: error('Not logged in'),
+        },
+      },
+    },
+    '/api/v1/orders/demo': {
+      post: {
+        operationId: 'addDemoOrders',
+        summary: 'Add a few invented orders to try the order check',
+        security: accessToken,
+        responses: {
+          201: json(orderListSchema, 'All orders'),
+          401: error('Not logged in'),
+        },
+      },
+    },
+    '/api/v1/tickets': {
+      get: {
+        operationId: 'listTickets',
+        summary: 'Requests of customers, newest first, 30 at a time',
+        security: accessToken,
+        parameters: [
+          { name: 'status', in: 'query', schema: { type: 'string', enum: ['open', 'closed'] } },
+          { name: 'before', in: 'query', schema: { type: 'string', format: 'date-time' } },
+        ],
+        responses: {
+          200: json(ticketListSchema, 'The tickets'),
+          400: error('A filter is wrong'),
+          401: error('Not logged in'),
+        },
+      },
+    },
+    '/api/v1/tickets/{id}': {
+      patch: {
+        operationId: 'changeTicket',
+        summary: 'Close a ticket or open it again',
+        security: accessToken,
+        parameters: [pathId],
+        requestBody: input(changeTicketSchema),
+        responses: {
+          204: { description: 'Changed' },
+          400: error('The status is wrong'),
+          401: error('Not logged in'),
+          404: error('`ticket_not_found`'),
+        },
+      },
+    },
+    '/api/v1/usage': {
+      get: {
+        operationId: 'getUsage',
+        summary: 'Answers, tokens and limits of the business',
+        security: accessToken,
+        responses: { 200: json(usageSchema, 'The usage'), 401: error('Not logged in') },
+      },
+    },
     '/api/v1/chat': {
       post: {
         operationId: 'startChat',
@@ -322,6 +388,35 @@ export const openApiDocument = {
           409: error('`still_answering`'),
           429: error('Too many messages'),
           503: error('`chat_unavailable`'),
+        },
+      },
+    },
+    '/api/v1/chat/order': {
+      post: {
+        operationId: 'checkOrder',
+        summary: 'Show an order to the customer who placed it',
+        security: chatToken,
+        requestBody: input(checkOrderFormSchema),
+        responses: {
+          201: json(sentMessageSchema, 'The state of the order'),
+          400: error('A field is missing or wrong'),
+          401: error('`chat_expired`'),
+          404: error('`order_not_found`: the number or the contact is wrong'),
+          429: error('Too many attempts'),
+        },
+      },
+    },
+    '/api/v1/chat/ticket': {
+      post: {
+        operationId: 'openTicket',
+        summary: 'Send a request to the team',
+        security: chatToken,
+        requestBody: input(ticketFormSchema),
+        responses: {
+          201: json(sentMessageSchema, 'The ticket is saved'),
+          400: error('A field is missing or wrong'),
+          401: error('`chat_expired`'),
+          429: error('Too many messages'),
         },
       },
     },

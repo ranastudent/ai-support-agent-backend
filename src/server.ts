@@ -4,6 +4,7 @@ import { createGoogleVerifier } from './auth/google.js';
 import { createAuthService } from './auth/service.js';
 import { createAccessTokens } from './auth/tokens.js';
 import { createAgent } from './chat/agent.js';
+import { createConversationService } from './chat/conversations.js';
 import { createSearch } from './chat/search.js';
 import { createChatService } from './chat/service.js';
 import { createChatTokens } from './chat/tokens.js';
@@ -15,6 +16,9 @@ import { createDocumentRunner } from './documents/runner.js';
 import { createDocumentService } from './documents/service.js';
 import { createApp } from './http/app.js';
 import { createLogger } from './lib/logger.js';
+import { createOrderService } from './orders/service.js';
+import { createTicketService } from './tickets/service.js';
+import { createUsageService } from './usage/service.js';
 import { createWidgetService } from './widget/service.js';
 
 function readEnvOrExit(): Env {
@@ -58,9 +62,13 @@ const app = createApp({
   },
   widgets: createWidgetService(database),
   chat: {
-    service: createChatService(database, agent),
+    service: createChatService({ database, agent, dailyAnswerLimit: env.DAILY_ANSWER_LIMIT }),
     tokens: createChatTokens(env.JWT_SECRET),
   },
+  conversations: createConversationService(database),
+  orders: createOrderService(database),
+  tickets: createTicketService(database),
+  usage: createUsageService(database),
 });
 
 const server = app.listen(env.PORT, (error) => {

@@ -13,4 +13,5 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
+  { files: ['eval/**/*.ts'], rules: { 'no-console': 'off' } },
 );
