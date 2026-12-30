@@ -37,7 +37,8 @@ for (const business of Object.keys(BUSINESSES) as Business[]) {
   );
   if (questions.length === 0) continue;
 
-  const token = await client.logIn(BUSINESSES[business].name);
+  // Each run has its own accounts, because a business has 100 answers a day.
+  const token = await client.logIn(BUSINESSES[business].name, `evaluation-${name}-${business}`);
   if (BUSINESSES[business].hasOrders) {
     await client.call('/orders/demo', { token, method: 'POST' });
   }

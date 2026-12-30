@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnswerModel, ModelReply, Turn } from '../../src/ai/answers.js';
 import { AiError } from '../../src/ai/error.js';
 import { createAgent, type Question } from '../../src/chat/agent.js';
-import { findUnprovenClaim } from '../../src/chat/claims.js';
+import { findUnprovenClaim, findUnprovenPercent } from '../../src/chat/claims.js';
 import { maskPersonalData } from '../../src/chat/mask.js';
 import type { HistoryMessage } from '../../src/chat/prompt.js';
 import { isQuoteFrom } from '../../src/chat/quotes.js';
@@ -314,6 +314,34 @@ describe('findUnprovenClaim', () => {
   ])('calculates: %s', (answer, quotes, claim) => {
     expect(findUnprovenClaim(answer, [], quotes)).toBe(claim);
   });
+
+  it.each([
+    ['You get 100 percent back.', 'Guests get 80 percent back.', '100 percent'],
+    ['You get 80% back.', 'Guests get 80 percent back.', null],
+    ['১৫ শতাংশ ছাড় পাবেন।', 'Students get 15% off', null],
+    ['You get 50 percent back.', 'অর্ধেক ফেরত দেওয়া হয়', null],
+    ['Is 30% off possible? No.', 'We give no discount', null],
+  ])('checks a percentage: %s', (answer, quote, claim) => {
+    expect(findUnprovenPercent(answer, [quote], 'Can I get 30% off?')).toBe(claim);
+  });
+
+  it.each([
+    'We do not sell coffee beans.',
+    "I'm sorry, we don't have this.",
+    'I am sorry, but I do not have information about jobs.',
+    'এ বিষয়ে আমাদের কাছে কোনো তথ্য নেই।',
+  ])('hands over instead of saying: %s', async (text) => {
+    ask.mockResolvedValue(chat(text));
+    expect((await send()).outcome).toBe('handover');
+  });
+
+  it.each(['Hello! How can I help you?', 'Which tea do you mean?', 'No problem, have a nice day!'])(
+    'sends: %s',
+    async (text) => {
+      ask.mockResolvedValue(chat(text));
+      expect((await send()).text).toBe(text);
+    },
+  );
 
   it('refuses the answer, even with a real quote', async () => {
     ask.mockResolvedValue(facts('Bring the receipt', 'Pay at pay-here.com with the receipt.'));

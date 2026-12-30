@@ -35,6 +35,27 @@ export function findUnprovenClaim(
   return null;
 }
 
+const PERCENT = /(\d+) ?(?:%|percent|শতাংশ|পারসেন্ট)/g;
+const HALF = /\bhalf\b|অর্ধেক/;
+
+/**
+ * Finds a percentage that is neither in the quotes nor in the message. A wrong discount or refund
+ * is costly, and other passages can contain the same number with another meaning.
+ */
+export function findUnprovenPercent(
+  answer: string,
+  quotes: string[],
+  message: string,
+): string | null {
+  const known = clean([...quotes, message].join('\n'));
+  const numbers = new Set(known.match(/\d+/g));
+  if (HALF.test(known)) numbers.add('50');
+  for (const [match, number = ''] of clean(answer).matchAll(PERCENT)) {
+    if (!numbers.has(number)) return match;
+  }
+  return null;
+}
+
 const MAX_PIECES = 10;
 const MAX_NUMBERS = 12;
 
@@ -46,7 +67,7 @@ function isCalculated(result: number, quotes: string[]): boolean {
       0,
       MAX_NUMBERS,
     );
-  const percents = read(/(\d+) ?(?:%|percent|শতাংশ)/g).filter((percent) => percent <= 100);
+  const percents = read(PERCENT).filter((percent) => percent <= 100);
   const shares = [1, ...percents.flatMap((percent) => [percent / 100, 1 - percent / 100])];
   const prices = read(/(\d+)/g);
 
