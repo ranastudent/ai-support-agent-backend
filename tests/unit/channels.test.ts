@@ -9,6 +9,7 @@ const message = (changes: Partial<MessageInfo>): MessageInfo => ({
   outcome: 'answered',
   form: null,
   sources: [],
+  voice: false,
   createdAt: new Date().toISOString(),
   ...changes,
 });

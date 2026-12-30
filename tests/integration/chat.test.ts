@@ -1,12 +1,25 @@
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Transcriber } from '../../src/ai/transcribe.js';
 import type { AnswerModel } from '../../src/ai/answers.js';
-import { createFakeAnswers, createFakeEmbeddings } from '../../src/ai/fake.js';
+import { AiError } from '../../src/ai/error.js';
+import {
+  createFakeAnswers,
+  createFakeEmbeddings,
+  createFakeTranscriber,
+} from '../../src/ai/fake.js';
 import { createAgent } from '../../src/chat/agent.js';
-import type { Chat, ConversationDetail, ConversationList } from '../../src/chat/schemas.js';
+import type {
+  Chat,
+  ConversationDetail,
+  ConversationList,
+  SentVoice,
+} from '../../src/chat/schemas.js';
 import { createConversationService } from '../../src/chat/conversations.js';
+import { deleteOldVoice } from '../../src/chat/recordings.js';
 import { createSearch } from '../../src/chat/search.js';
 import { createChatService } from '../../src/chat/service.js';
+import { createListen } from '../../src/chat/voice.js';
 import { createDatabase } from '../../src/db/client.js';
 import { withTenant } from '../../src/db/tenant.js';
 import { createLogger } from '../../src/lib/logger.js';
@@ -23,7 +36,9 @@ const ask = vi.fn<AnswerModel['ask']>();
 const search = createSearch(database, embeddings);
 const logger = createLogger({ level: 'silent' });
 const agent = createAgent(search, [{ name: 'fake', ask }], logger);
-const chatService = createChatService({ database, agent, dailyAnswerLimit: 1000 });
+const transcribe = vi.fn<Transcriber['transcribe']>();
+const listen = createListen([{ name: 'fake', transcribe }], logger);
+const chatService = createChatService({ database, agent, listen, dailyAnswerLimit: 1000 });
 const conversations = createConversationService(database);
 const widgets = createWidgetService(database);
 
@@ -62,6 +77,7 @@ beforeEach(async () => {
   await owner.conversation.deleteMany();
   await owner.widget.deleteMany();
   await owner.usageDaily.deleteMany();
+  transcribe.mockReset().mockImplementation(createFakeTranscriber().transcribe);
   ask.mockReset().mockImplementation(fakeAnswers.ask);
   // A new app also has new rate limits.
   app = buildApp({ widgets, conversations, chat: { service: chatService, tokens: chatTokens } });
@@ -264,7 +280,7 @@ describe('answering', () => {
   });
 
   it('says so when no AI provider is set up', async () => {
-    const service = createChatService({ database, agent: null, dailyAnswerLimit: 1000 });
+    const service = createChatService({ database, agent: null, listen, dailyAnswerLimit: 1000 });
     app = buildApp({ widgets, chat: { service, tokens: chatTokens } });
     expect((await send(await startChat(), 'hello')).status).toBe(503);
   });
@@ -320,5 +336,91 @@ describe('isolation of conversations', () => {
     expect(first.hasMore).toBe(true);
     const rest = await list(`?before=${first.conversations.at(-1)?.lastMessageAt}`);
     expect(rest.conversations.map((row) => row.lastMessageAt)).toEqual([at(0).toISOString()]);
+  });
+});
+
+describe('voice', () => {
+  const webm = (words: string) =>
+    Buffer.concat([Buffer.from('1a45dfa3', 'hex'), Buffer.alloc(8), Buffer.from(`fake:${words}`)]);
+  const post = (token: string, path: string, body: Buffer) =>
+    request(app)
+      .post(`/api/v1/chat/${path}`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Content-Type', 'audio/webm')
+      .send(body);
+  const play = (token: string, path: string) =>
+    request(app).get(`/api/v1${path}`).set('Authorization', `Bearer ${token}`).buffer(true);
+  const say = async (token: string, words: string) =>
+    (await post(token, 'voice-messages', webm(words))).body as SentVoice;
+
+  it('turns speech into text and saves nothing', async () => {
+    const reply = await post(await startChat(), 'transcript', webm('জুতা ফেরত দেওয়া যায়?'));
+    expect(reply.status).toBe(200);
+    expect(reply.body).toEqual({ text: 'জুতা ফেরত দেওয়া যায়?' });
+    expect(await owner.conversation.count()).toBe(0);
+    expect(await owner.voiceRecording.count()).toBe(0);
+  });
+
+  it('saves a recording with its text and answers it', async () => {
+    const token = await startChat();
+    const sent = await say(token, 'Can I return shoes?');
+    expect(sent.question).toMatchObject({
+      role: 'customer',
+      text: 'Can I return shoes?',
+      voice: true,
+    });
+    expect(sent.message).toMatchObject({ outcome: 'answered', voice: false });
+    const { messages } = await readChat(token);
+    expect(messages.map(({ voice }) => voice)).toEqual([true, false]);
+
+    const own = await play(token, `/chat/messages/${sent.question.id}/voice`);
+    expect(own.status).toBe(200);
+    expect(own.headers['content-type']).toBe('audio/webm');
+    expect(own.body).toEqual(webm('Can I return shoes?'));
+  });
+
+  it('plays a recording only in its own conversation and for its own business', async () => {
+    const { question } = await say(await startChat(), 'Can I return shoes?');
+    const id = (await list()).conversations[0]?.id;
+    const path = `/conversations/${id}/messages/${question.id}/voice`;
+    expect((await call(a, 'get', path)).status).toBe(200);
+    expect((await call(b, 'get', path)).status).toBe(404);
+    const other = await play(await startChat(), `/chat/messages/${question.id}/voice`);
+    expect(other.status).toBe(404);
+  });
+
+  it('explains what is wrong with a recording', async () => {
+    const token = await startChat();
+    const code = async (body: Buffer) => {
+      const reply = await post(token, 'voice-messages', body);
+      return [reply.status, (reply.body as { error: { code: string } }).error.code];
+    };
+    expect(await code(Buffer.from('<html>not a recording</html>'))).toEqual([
+      415,
+      'voice_wrong_type',
+    ]);
+    expect(await code(Buffer.alloc(1_000_001))).toEqual([413, 'voice_too_long']);
+    expect(await code(webm('  '))).toEqual([422, 'voice_unclear']);
+    transcribe.mockRejectedValue(new AiError('limit', true));
+    expect(await code(webm('Hello'))).toEqual([503, 'voice_unavailable']);
+    expect(await owner.message.count()).toBe(0);
+  });
+
+  it('deletes recordings after 30 days and keeps their text', async () => {
+    const token = await startChat();
+    const day = 24 * 60 * 60_000;
+    const { question } = await say(token, 'Can I return shoes?');
+    const setAge = (days: number) =>
+      owner.voiceRecording.updateMany({ data: { createdAt: new Date(Date.now() - days * day) } });
+    await setAge(29);
+    await deleteOldVoice(database);
+    expect(await owner.voiceRecording.count()).toBe(1);
+    await setAge(31);
+    await deleteOldVoice(database);
+    expect(await owner.voiceRecording.count()).toBe(0);
+    expect((await readChat(token)).messages[0]).toMatchObject({
+      text: question.text,
+      voice: false,
+    });
   });
 });

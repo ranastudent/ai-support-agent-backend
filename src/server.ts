@@ -12,7 +12,9 @@ import { createAgent } from './chat/agent.js';
 import { createConversationService } from './chat/conversations.js';
 import { createSearch } from './chat/search.js';
 import { createChatService } from './chat/service.js';
+import { deleteOldVoice } from './chat/recordings.js';
 import { createChatTokens } from './chat/tokens.js';
+import { createListen } from './chat/voice.js';
 import { loadEnv, type Env } from './config/env.js';
 import { createDatabase } from './db/client.js';
 import { createRedis } from './db/redis.js';
@@ -47,7 +49,12 @@ const ai = createAiProvider(env);
 const runner = ai && createDocumentRunner({ database, embeddings: ai.embeddings, logger });
 const agent = ai && createAgent(createSearch(database, ai.embeddings), ai.answers, logger);
 
-const chat = createChatService({ database, agent, dailyAnswerLimit: env.DAILY_ANSWER_LIMIT });
+const chat = createChatService({
+  database,
+  agent,
+  listen: ai && createListen(ai.transcribers, logger),
+  dailyAnswerLimit: env.DAILY_ANSWER_LIMIT,
+});
 
 const channelSecrets = createChannelSecrets(env.JWT_SECRET);
 const adapters = { telegram: createTelegram(), messenger: createMessenger() };
@@ -105,6 +112,9 @@ const server = app.listen(env.PORT, (error) => {
   logger.info({ port: env.PORT }, 'Server started');
   runner?.wake();
   channelRunner.start();
+  deleteOldVoice(database).catch((err: unknown) =>
+    logger.warn({ err }, 'Could not delete old recordings'),
+  );
 });
 
 let stopping = false;

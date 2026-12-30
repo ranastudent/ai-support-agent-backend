@@ -32,7 +32,7 @@ const service = createChannelService({
   publicUrl: 'https://api.example.com',
   logger,
 });
-const chat = createChatService({ database, agent, dailyAnswerLimit: 1000 });
+const chat = createChatService({ database, agent, listen: null, dailyAnswerLimit: 1000 });
 
 const BOT = '777:abcdefghijklmnopqrstuvwxyz_0123456789';
 const PAGE = { token: 'page-token', appSecret: 'app-secret' };

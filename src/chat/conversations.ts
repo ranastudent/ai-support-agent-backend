@@ -1,8 +1,10 @@
+import type { Recording } from '../ai/transcribe.js';
 import type { Database } from '../db/client.js';
 import { withTenant } from '../db/tenant.js';
 import type { Conversation, ConversationStatus } from '../generated/prisma/client.js';
-import { toMessage, withSources } from './messages.js';
+import { toMessage, withDetails } from './messages.js';
 import { chatProblem } from './problems.js';
+import { readVoice } from './recordings.js';
 import type { ConversationDetail, ConversationList } from './schemas.js';
 
 const PAGE_SIZE = 30;
@@ -47,7 +49,7 @@ export function createConversationService(database: Database) {
         if (!conversation) throw chatProblem('conversation_not_found');
         const messages = await tx.message.findMany({
           where: { conversationId: id },
-          include: { ...withSources, toolCalls: { orderBy: { position: 'asc' } } },
+          include: { ...withDetails, toolCalls: { orderBy: { position: 'asc' } } },
           orderBy: { createdAt: 'desc' },
           take: MAX_MESSAGES_SHOWN,
         });
@@ -64,6 +66,10 @@ export function createConversationService(database: Database) {
           })),
         };
       });
+    },
+
+    getVoice(tenantId: string, id: string, messageId: string): Promise<Recording> {
+      return withTenant(database, tenantId, (tx) => readVoice(tx, id, messageId));
     },
 
     async changeStatus(tenantId: string, id: string, status: 'open' | 'closed'): Promise<void> {

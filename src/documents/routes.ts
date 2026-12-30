@@ -1,9 +1,10 @@
-import express, { Router, type Request, type RequestHandler, type Response } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import { getIdentity, requireLogin } from '../auth/require-login.js';
 import type { AccessTokens } from '../auth/tokens.js';
 import { parseBody } from '../http/errors.js';
 import { createRateLimiter, enforceLimit } from '../http/rate-limit.js';
+import { createByteReader } from '../http/read-bytes.js';
 import { readFilename } from './file.js';
 import { MAX_FILE_BYTES, problem } from './problems.js';
 import { uploadQuerySchema } from './schemas.js';
@@ -47,7 +48,7 @@ export function createDocumentRouter({ service, accessTokens, wakeRunner }: Docu
     const startedAt = Date.now();
     uploads += 1;
     try {
-      const bytes = await receiveFile(req, res);
+      const bytes = await readFile(req, res);
       const document = await service.add(tenantId, { filename, type, bytes });
       wakeRunner?.();
       req.log.info(
@@ -74,19 +75,7 @@ export function createDocumentRouter({ service, accessTokens, wakeRunner }: Docu
   return router;
 }
 
-const parseFile = express.raw({ type: () => true, limit: MAX_FILE_BYTES });
-
-function receiveFile(req: Request, res: Response): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    parseFile(req, res, (error?: Error & { status?: number }) => {
-      const body: unknown = req.body;
-      if (error?.status === 413) reject(problem('file_too_large'));
-      else if (error) reject(error);
-      // A request without a body has no Buffer.
-      else resolve(Buffer.isBuffer(body) ? body : Buffer.alloc(0));
-    });
-  });
-}
+const readFile = createByteReader(MAX_FILE_BYTES, () => problem('file_too_large'));
 
 function readId(value: unknown): string {
   const id = z.uuid().safeParse(value);
