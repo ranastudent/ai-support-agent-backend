@@ -5,7 +5,7 @@ import { AiError } from '../ai/error.js';
 import type { ChatForm, HandoverReason } from '../generated/prisma/client.js';
 import { isOtherScript, languageOf } from '../lib/language.js';
 import { toOrderNumber } from '../orders/describe.js';
-import { findUnprovenClaim } from './claims.js';
+import { findUnprovenClaim, findUnprovenPercent } from './claims.js';
 import { maskPersonalData } from './mask.js';
 import {
   checkOrderSchema,
@@ -68,6 +68,9 @@ const RETRY_AFTER_MS = 1_000;
 const MAX_CONVERSATION_LENGTH = 300;
 /** A customer does not know what these are. */
 const INTERNAL_WORDS = /\bpassages?\b/i;
+/** Words of a reply that should have been a handover. */
+const HAS_NO_ANSWER =
+  /(?:\bnot|n['’]t|\bcannot)\b.{0,25}\b(?:sell|offer|have|know|sure)\b|\bno (?:information|details)\b|তথ্য নেই|জানা নেই|জানি না|বিক্রি করি না/iu;
 
 type Result = Pick<Reply, 'text' | 'sources' | 'outcome' | 'handoverReason' | 'form' | 'formValue'>;
 
@@ -284,11 +287,24 @@ function checkAnswer(
     );
   }
   if (kind === 'conversation') {
+    if (HAS_NO_ANSWER.test(text)) {
+      return reject('Do not say that something is unknown or not offered. Call hand_over.');
+    }
     const holdsFacts = text.length > MAX_CONVERSATION_LENGTH || /\p{Nd}/u.test(text);
     if (holdsFacts) return reject('This reply contains facts. Use kind "facts" with sources.');
     return finish('conversation', []);
   }
 
+  const percent = findUnprovenPercent(
+    text,
+    input.data.sources.map(({ quote }) => quote),
+    message,
+  );
+  if (percent) {
+    return reject(
+      `${JSON.stringify(percent)} is not in your quotes. Read the passage again and use its number.`,
+    );
+  }
   if (input.data.sources.length === 0) {
     return reject('A fact needs a source. If the passages do not contain it, call hand_over.');
   }
