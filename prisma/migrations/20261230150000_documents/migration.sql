@@ -16,7 +16,7 @@ CREATE TABLE "documents" (
     "error" TEXT,
     "attempts" INTEGER NOT NULL DEFAULT 0,
     "locked_at" TIMESTAMPTZ(3),
-    "next_attempt_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "next_attempt_at" TIMESTAMPTZ(3) NOT NULL DEFAULT statement_timestamp(),
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "documents_pkey" PRIMARY KEY ("id")

@@ -91,7 +91,8 @@ model Document {
   error         String?
   attempts      Int            @default(0)
   lockedAt      DateTime?      @map("locked_at") @db.Timestamptz(3)
-  nextAttemptAt DateTime       @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  /// The clock of the database, which also decides what is due.
+  nextAttemptAt DateTime       @default(dbgenerated("statement_timestamp()")) @map("next_attempt_at") @db.Timestamptz(3)
   createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
