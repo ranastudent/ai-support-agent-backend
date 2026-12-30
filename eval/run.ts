@@ -50,11 +50,10 @@ for (const business of Object.keys(BUSINESSES) as Business[]) {
     const answer = await ask(token, question);
     run.answers.push(answer);
     saveRun(run);
-    console.log(`${answer.passed ? 'ok   ' : 'CHECK'} ${question.id} ${answer.reply}`);
+    console.log(`${check(question, answer) ? 'ok   ' : 'CHECK'} ${question.id} ${answer.reply}`);
   }
 }
-const passed = run.answers.filter((answer) => answer.passed).length;
-console.log(`${passed} of ${run.answers.length} passed the automatic check`);
+console.log(`${run.answers.length} replies are saved in eval/reports/${name}.json`);
 
 async function ask(token: string, question: Question): Promise<Answer> {
   const startChat = await client.createChats(token);
@@ -91,7 +90,6 @@ async function ask(token: string, question: Question): Promise<Answer> {
       inputTokens: reply.inputTokens ?? 0,
       outputTokens: reply.outputTokens ?? 0,
       unavailable,
-      passed: check(question.expected, reply, reply.handoverReason),
       review: null,
     };
   }

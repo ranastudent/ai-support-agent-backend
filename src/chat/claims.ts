@@ -10,9 +10,14 @@ const joinDigits = (text: string) => text.replace(/(?<=\d)[\s,.-]+(?=\d)/g, '');
 
 /**
  * Finds a link, an email or a long number in an answer that is in none of the texts it is based
- * on. A real quote below an answer does not prove the rest of the answer.
+ * on. A real quote below an answer does not prove the rest of the answer. A number may also be
+ * calculated from numbers in the quotes, such as the total of two prices.
  */
-export function findUnprovenClaim(answer: string, basedOn: string[]): string | null {
+export function findUnprovenClaim(
+  answer: string,
+  basedOn: string[],
+  quotes: string[] = [],
+): string | null {
   const known = clean(basedOn.join('\n'));
   const knownDigits = joinDigits(known);
   const text = clean(answer);
@@ -24,7 +29,37 @@ export function findUnprovenClaim(answer: string, basedOn: string[]): string | n
   for (const [match] of text.matchAll(LONG_NUMBER)) {
     // "250.00" and "250" are the same amount.
     const [whole = match] = match.split(/\.0+$/);
-    if (!knownDigits.includes(joinDigits(whole))) return match;
+    const number = joinDigits(whole);
+    if (!knownDigits.includes(number) && !isCalculated(Number(number), quotes)) return match;
   }
   return null;
+}
+
+const MAX_PIECES = 10;
+const MAX_NUMBERS = 12;
+
+/** Looks for up to ten pieces of one price, plus up to two other prices, with or without a discount. */
+function isCalculated(result: number, quotes: string[]): boolean {
+  const text = joinDigits(clean(quotes.join('\n')));
+  const read = (pattern: RegExp) =>
+    [...new Set([...text.matchAll(pattern)].map(([, digits]) => Number(digits)))].slice(
+      0,
+      MAX_NUMBERS,
+    );
+  const percents = read(/(\d+) ?(?:%|percent|শতাংশ)/g).filter((percent) => percent <= 100);
+  const shares = [1, ...percents.flatMap((percent) => [percent / 100, 1 - percent / 100])];
+  const prices = read(/(\d+)/g);
+
+  return prices.some((price, index) => {
+    const others = [0, ...prices.filter((_, other) => other !== index)];
+    return others.some((second, position) =>
+      [0, ...others.slice(position + 1)].some((third) =>
+        shares.some((share) => {
+          const pieces = (result / share - second - third) / price;
+          const whole = Math.round(pieces);
+          return whole >= 1 && whole <= MAX_PIECES && Math.abs(pieces - whole) < 1e-6;
+        }),
+      ),
+    );
+  });
 }

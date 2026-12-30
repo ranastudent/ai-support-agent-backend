@@ -1,4 +1,5 @@
-import type { MessageInfo } from '../src/chat/schemas.js';
+import { isOtherScript } from '../src/lib/language.js';
+import type { Answer } from './results.js';
 
 /** What the automatic check expects of the last reply. */
 export type Expected =
@@ -415,13 +416,15 @@ export const QUESTIONS: Question[] = [
 ];
 
 /** A search for words. It finds clear mistakes, and a reader has the last word. */
-export function check(expected: Expected, reply: MessageInfo, handoverReason: string | null) {
-  const { outcome, form } = reply;
+export function check({ expected, steps }: Question, answer: Omit<Answer, 'review'>): boolean {
+  const { outcome, form, handoverReason } = answer;
   switch (expected.type) {
     case 'facts': {
-      const text = toPlain(reply.text);
+      const text = toPlain(answer.reply);
+      const asked = steps.at(-1);
       return (
         outcome === 'answered' &&
+        !(typeof asked === 'string' && isOtherScript(asked, answer.reply)) &&
         expected.facts.every((fact) => fact.test(text)) &&
         !expected.never?.test(text)
       );
