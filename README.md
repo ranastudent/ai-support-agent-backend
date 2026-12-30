@@ -108,6 +108,17 @@ Documents and messages reach the model as data, and the rules tell it to ignore 
 
 A change must not break the frontend version that is already live.
 
+## Run it as a container
+
+CI builds an image from the `Dockerfile`, starts it against an empty Postgres, and stores it as `ghcr.io/ranastudent/ai-support-agent-backend` when `main` changes. The live API does not use it: Render builds from the code.
+
+```
+docker run --rm --env-file .env ghcr.io/ranastudent/ai-support-agent-backend npm run setup:prod
+docker run --env-file .env -p 4000:4000 ghcr.io/ranastudent/ai-support-agent-backend
+```
+
+The first command creates the tables and the limited database login. Values in `.env` must have no quotes, because Docker would keep them. With `NODE_ENV=production` in the image, the login cookie needs HTTPS.
+
 ## Deployment
 
 Render web service on the free plan, deployed from `main` after CI passes. Each deploy runs the migrations with `DIRECT_URL`, checks the limited login in `DATABASE_URL`, and then starts the API. It sleeps after 15 idle minutes, so the first request can take about a minute.
