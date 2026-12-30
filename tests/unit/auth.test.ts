@@ -1,0 +1,138 @@
+import request from 'supertest';
+import { SignJWT } from 'jose';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { hashPassword, verifyPassword } from '../../src/auth/password.js';
+import type { AuthService } from '../../src/auth/service.js';
+import { createAccessTokens, createRefreshToken, readRefreshToken } from '../../src/auth/tokens.js';
+import { createRateLimiter } from '../../src/http/rate-limit.js';
+import { buildApp } from '../build-app.js';
+
+const identity = { userId: crypto.randomUUID(), tenantId: crypto.randomUUID() };
+
+afterEach(() => vi.useRealTimers());
+
+describe('passwords', () => {
+  it('accepts only the right password and never stores it', async () => {
+    const hash = await hashPassword('correct horse battery');
+    expect(hash).not.toContain('correct');
+    expect(await verifyPassword('correct horse battery', hash)).toBe(true);
+    expect(await verifyPassword('correct horse batterz', hash)).toBe(false);
+  });
+
+  it('gives the same password a different hash each time', async () => {
+    expect(await hashPassword('same password')).not.toBe(await hashPassword('same password'));
+  });
+});
+
+describe('access tokens', () => {
+  const secret = 'the-real-secret-of-this-test-suite';
+  const tokens = createAccessTokens(secret);
+
+  it('returns who logged in', async () => {
+    expect(await tokens.verify(await tokens.sign(identity))).toEqual(identity);
+  });
+
+  it('refuses a token signed with another secret, a changed one and an unsigned one', async () => {
+    const forged = await createAccessTokens('another-secret-of-this-test-suite').sign(identity);
+    const [header, , signature] = (await tokens.sign(identity)).split('.');
+    const otherTenant = Buffer.from(JSON.stringify({ tenant: 'x' })).toString('base64url');
+    const none = Buffer.from('{"alg":"none"}').toString('base64url');
+    for (const token of [
+      forged,
+      `${header}.${otherTenant}.${signature}`,
+      `${none}.${otherTenant}.`,
+    ])
+      expect(await tokens.verify(token)).toBeNull();
+  });
+
+  it('refuses an expired token and one made for something else', async () => {
+    vi.useFakeTimers();
+    const token = await tokens.sign(identity);
+    vi.advanceTimersByTime(16 * 60 * 1000);
+    expect(await tokens.verify(token)).toBeNull();
+    vi.useRealTimers();
+
+    const other = await new SignJWT({ tenant: identity.tenantId })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject(identity.userId)
+      .setIssuer('ai-support-agent')
+      .setAudience('widget')
+      .setExpirationTime('5m')
+      .sign(new TextEncoder().encode(secret));
+    expect(await tokens.verify(other)).toBeNull();
+  });
+});
+
+describe('refresh tokens', () => {
+  it('reads its own format and nothing else', () => {
+    const token = createRefreshToken(identity.tenantId);
+    expect(readRefreshToken(token)?.tenantId).toBe(identity.tenantId);
+    for (const bad of ['', 'abc', `${token}x`, `not-a-tenant.${token.split('.')[1]}`])
+      expect(readRefreshToken(bad)).toBeNull();
+  });
+});
+
+describe('createRateLimiter', () => {
+  it('blocks after the limit, per key, until the window ends', () => {
+    vi.useFakeTimers();
+    const limiter = createRateLimiter({ limit: 2, windowMs: 60_000 });
+    expect([limiter.hit('a'), limiter.hit('a'), limiter.hit('a')]).toEqual([null, null, 60]);
+    expect(limiter.hit('b')).toBeNull();
+    vi.advanceTimersByTime(60_000);
+    expect(limiter.hit('a')).toBeNull();
+  });
+});
+
+describe('account routes', () => {
+  const wrongLogin = { logIn: () => Promise.resolve(null) } as unknown as AuthService;
+
+  it('names each wrong field without repeating its value', async () => {
+    const response = await request(buildApp())
+      .post('/api/v1/auth/signup')
+      .send({ businessName: '  ', email: 'not-an-email', password: 'short-pw' });
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      error: {
+        code: 'invalid_input',
+        fields: {
+          businessName: 'Enter the name of your business.',
+          email: 'Enter a valid email address.',
+          password: 'Use at least 10 characters.',
+        },
+      },
+    });
+    expect(response.text).not.toMatch(/not-an-email|short-pw/);
+  });
+
+  it('answers a request without a body', async () => {
+    const response = await request(buildApp()).post('/api/v1/auth/login');
+    expect(response.status).toBe(400);
+  });
+
+  it('refuses the login cookie from another website', async () => {
+    const response = await request(buildApp())
+      .post('/api/v1/auth/refresh')
+      .set('Origin', 'https://evil.example.com');
+    expect(response.status).toBe(403);
+  });
+
+  it('stops password guessing for one email, however it is written', async () => {
+    const app = buildApp({ service: wrongLogin });
+    const guess = (email: string) =>
+      request(app).post('/api/v1/auth/login').send({ email, password: 'guess-guess' });
+    for (let i = 0; i < 10; i++) expect((await guess('owner@shop.com')).status).toBe(401);
+    const blocked = await guess(' Owner@Shop.com ');
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+    expect((await guess('someone@else.com')).status).toBe(401);
+  });
+
+  it.each([undefined, 'Bearer', 'Bearer nonsense', 'Basic abc'])(
+    'refuses /me with authorization "%s"',
+    async (authorization) => {
+      const call = request(buildApp()).get('/api/v1/me');
+      const response = await (authorization ? call.set('Authorization', authorization) : call);
+      expect(response.status).toBe(401);
+    },
+  );
+});

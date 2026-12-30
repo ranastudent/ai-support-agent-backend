@@ -3,15 +3,18 @@ import express, { type ErrorRequestHandler, type Request, type Response } from '
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
+import { createAuthRouter, type AuthDependencies } from '../auth/routes.js';
+import { HttpError } from './errors.js';
 import { getStatus, type StatusChecks } from './status.js';
 
 export type AppDependencies = {
   logger: Logger;
   corsOrigins: string[];
   checks: StatusChecks;
+  auth: Omit<AuthDependencies, 'allowedOrigins'>;
 };
 
-export function createApp({ logger, corsOrigins, checks }: AppDependencies) {
+export function createApp({ logger, corsOrigins, checks, auth }: AppDependencies) {
   const app = express();
 
   // Render puts exactly one proxy in front of the app.
@@ -47,6 +50,8 @@ export function createApp({ logger, corsOrigins, checks }: AppDependencies) {
     res.status(report.status === 'ok' ? 200 : 503).json(report);
   });
 
+  app.use('/api/v1', createAuthRouter({ ...auth, allowedOrigins: corsOrigins }));
+
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'not_found', message: 'Route not found' } });
   });
@@ -54,6 +59,14 @@ export function createApp({ logger, corsOrigins, checks }: AppDependencies) {
   const handleError: ErrorRequestHandler = (error: unknown, req, res, next) => {
     if (res.headersSent) return next(error);
 
+    if (error instanceof HttpError) {
+      const { fields, retryAfterSeconds } = error.extra;
+      if (retryAfterSeconds) res.set('Retry-After', String(retryAfterSeconds));
+      res
+        .status(error.status)
+        .json({ error: { code: error.code, message: error.message, fields } });
+      return;
+    }
     const status = clientErrorStatus(error);
     if (status) {
       res.status(status).json({ error: { code: 'bad_request', message: 'Invalid request' } });
