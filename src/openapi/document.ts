@@ -29,6 +29,11 @@ import {
   startChatSchema,
   ticketFormSchema,
 } from '../chat/schemas.js';
+import {
+  notificationKeySchema,
+  subscribeSchema,
+  unsubscribeSchema,
+} from '../notifications/schemas.js';
 import { unusableFileCodes } from '../documents/problems.js';
 import { documentListSchema, documentSchema } from '../documents/schemas.js';
 import { errorSchema } from '../http/errors.js';
@@ -361,6 +366,39 @@ export const openApiDocument = {
           200: audio,
           401: error('Not logged in'),
           404: error('`voice_not_found`'),
+        },
+      },
+    },
+    '/api/v1/notifications': {
+      get: {
+        operationId: 'getNotificationKey',
+        summary: 'The key that a browser needs to subscribe to notifications',
+        security: accessToken,
+        responses: {
+          200: json(notificationKeySchema, 'The key'),
+          401: error('Not logged in'),
+        },
+      },
+      post: {
+        operationId: 'subscribe',
+        summary: 'Send notifications to this browser, starting with one that says so',
+        security: accessToken,
+        requestBody: input(subscribeSchema),
+        responses: {
+          204: { description: 'Notifications are on' },
+          400: error('This is not a subscription of a known browser'),
+          401: error('Not logged in'),
+        },
+      },
+      delete: {
+        operationId: 'unsubscribe',
+        summary: 'Stop notifications to this browser',
+        security: accessToken,
+        requestBody: input(unsubscribeSchema),
+        responses: {
+          204: { description: 'Notifications are off' },
+          400: error('The address is wrong'),
+          401: error('Not logged in'),
         },
       },
     },

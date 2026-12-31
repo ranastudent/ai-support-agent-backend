@@ -23,6 +23,8 @@ import { createDocumentRunner } from './documents/runner.js';
 import { createDocumentService } from './documents/service.js';
 import { createApp } from './http/app.js';
 import { createLogger } from './lib/logger.js';
+import { createPush } from './notifications/push.js';
+import { createNotificationService } from './notifications/service.js';
 import { createOrderService } from './orders/service.js';
 import { createTicketService } from './tickets/service.js';
 import { createUsageService } from './usage/service.js';
@@ -49,12 +51,22 @@ const ai = createAiProvider(env);
 const runner = ai && createDocumentRunner({ database, embeddings: ai.embeddings, logger });
 const agent = ai && createAgent(createSearch(database, ai.embeddings), ai.answers, logger);
 
+const publicUrl = (env.PUBLIC_URL ?? env.RENDER_EXTERNAL_URL)?.replace(/\/$/, '');
+// Push services want an address with https, also from a computer of a developer.
+const contact = publicUrl?.startsWith('https://') ? publicUrl : 'https://example.com';
+const notifications = createNotificationService({
+  database,
+  push: createPush(env.JWT_SECRET, contact),
+  logger,
+});
+
 const chat = createChatService({
   database,
   agent,
   listen: ai && createListen(ai.transcribers, logger),
   openLive: ai?.live && createOpenLive(ai.live, logger),
   dailyAnswerLimit: env.DAILY_ANSWER_LIMIT,
+  notify: notifications.notify,
 });
 
 const channelSecrets = createChannelSecrets(env.JWT_SECRET);
@@ -63,7 +75,7 @@ const channels = createChannelService({
   database,
   secrets: channelSecrets,
   adapters,
-  publicUrl: (env.PUBLIC_URL ?? env.RENDER_EXTERNAL_URL)?.replace(/\/$/, ''),
+  publicUrl,
   logger,
 });
 const channelRunner = createChannelRunner({
@@ -99,6 +111,7 @@ const app = createApp({
     tokens: createChatTokens(env.JWT_SECRET),
   },
   conversations: createConversationService(database, (...message) => channels.deliver(...message)),
+  notifications,
   orders: createOrderService(database),
   tickets: createTicketService(database),
   usage: createUsageService(database),

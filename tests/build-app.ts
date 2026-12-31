@@ -8,6 +8,7 @@ import { createChatTokens } from '../src/chat/tokens.js';
 import type { DocumentService } from '../src/documents/service.js';
 import { createApp, type AppDependencies } from '../src/http/app.js';
 import { createLogger } from '../src/lib/logger.js';
+import type { NotificationService } from '../src/notifications/service.js';
 import type { OrderService } from '../src/orders/service.js';
 import type { TicketService } from '../src/tickets/service.js';
 import type { UsageService } from '../src/usage/service.js';
@@ -33,6 +34,7 @@ export function buildApp({
     widgets: {} as WidgetService,
     chat: { service: {} as ChatService, tokens: chatTokens },
     conversations: {} as ConversationService,
+    notifications: {} as NotificationService,
     orders: {} as OrderService,
     tickets: {} as TicketService,
     usage: {} as UsageService,
