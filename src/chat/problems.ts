@@ -13,6 +13,11 @@ const PROBLEMS = {
   voice_unclear: [422, 'No words could be heard. Try again closer to the microphone, or type.'],
   voice_unavailable: [503, 'Voice does not work at the moment. Please type your message.'],
   voice_not_found: [404, 'This recording does not exist any more.'],
+  picture_too_large: [413, 'This picture is too large.'],
+  picture_wrong_type: [415, 'This picture cannot be read. Send a JPEG, PNG or WebP picture.'],
+  picture_unclear: [422, 'The picture is too dark or blurred. Take it again, or describe it.'],
+  picture_unavailable: [503, 'Pictures do not work at the moment. Please describe it in words.'],
+  picture_not_found: [404, 'This picture does not exist any more.'],
   channel_disconnected: [
     409,
     'This customer wrote on a channel that is not connected any more, so nothing can be sent.',

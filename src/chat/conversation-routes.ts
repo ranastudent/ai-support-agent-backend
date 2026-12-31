@@ -32,6 +32,12 @@ export function createConversationRouter({ service, accessTokens }: Conversation
     sendRecording(res, await service.getVoice(tenantId, readId(id), readMessageId(messageId)));
   });
 
+  router.get('/conversations/:id/messages/:messageId/picture', async (req, res) => {
+    const { id, messageId } = req.params;
+    const { tenantId } = getIdentity(res);
+    sendRecording(res, await service.getPicture(tenantId, readId(id), readMessageId(messageId)));
+  });
+
   router.post('/conversations/:id/messages', async (req, res) => {
     const { text } = parseBody(sendMessageSchema, req.body);
     const id = readId(req.params.id);

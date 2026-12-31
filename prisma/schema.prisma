@@ -324,6 +324,7 @@ model Message {
   sources      MessageSource[]
   toolCalls    ToolCall[]
   voice        VoiceRecording?
+  picture Picture?
 
   @@unique([tenantId, id])
   @@index([tenantId, conversationId, createdAt])
@@ -343,6 +344,21 @@ model VoiceRecording {
   @@id([tenantId, messageId])
   @@index([createdAt])
   @@map("voice_recordings")
+}
+
+/// A picture that a customer sent. It is deleted after 30 days, and what it showed stays.
+model Picture {
+  tenantId  String   @map("tenant_id") @db.Uuid
+  messageId String   @map("message_id") @db.Uuid
+  mimeType  String   @map("mime_type")
+  image     Bytes
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  message Message @relation(fields: [tenantId, messageId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, messageId])
+  @@index([createdAt])
+  @@map("pictures")
 }
 
 /// A quote below an answer. It is a copy, so it stays when the document is deleted.

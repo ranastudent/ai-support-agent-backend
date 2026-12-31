@@ -9,6 +9,6 @@ export function sendRecording(res: Response, { bytes, mimeType }: Recording): vo
 
 export function readMessageId(value: unknown): string {
   const id = readUuid(value);
-  if (!id) throw chatProblem('voice_not_found');
+  if (!id) throw chatProblem('conversation_not_found');
   return id;
 }
