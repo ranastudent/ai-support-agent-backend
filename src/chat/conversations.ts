@@ -131,12 +131,14 @@ export function createConversationService(database: Database, deliver: Deliver) 
 export type ConversationService = ReturnType<typeof createConversationService>;
 
 function toConversation(conversation: Conversation) {
-  const { id, channel, status, lastMessageAt, createdAt } = conversation;
+  const { id, channel, status, rating, ratingComment, lastMessageAt, createdAt } = conversation;
   return {
     id,
     channel,
     status,
     agentPaused: isPaused(conversation),
+    rating,
+    ratingComment,
     lastMessageAt: lastMessageAt.toISOString(),
     createdAt: createdAt.toISOString(),
   };

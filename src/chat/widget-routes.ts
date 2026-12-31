@@ -9,6 +9,7 @@ import { chatProblem } from './problems.js';
 import { isAllowedTimeZone } from './region.js';
 import {
   checkOrderFormSchema,
+  rateChatSchema,
   sendMessageSchema,
   startChatSchema,
   ticketFormSchema,
@@ -159,6 +160,13 @@ export function createChatRouter(deps: ChatDependencies) {
     const form = parseBody(ticketFormSchema, req.body);
     enforceMessageLimits(req);
     res.status(201).json(await service.openTicket(getChat(res), 'web', form));
+  });
+
+  router.put('/chat/rating', requireChat, async (req, res) => {
+    const rating = parseBody(rateChatSchema, req.body);
+    enforceMessageLimits(req);
+    await service.rate(getChat(res), rating);
+    res.status(204).end();
   });
 
   return router;
