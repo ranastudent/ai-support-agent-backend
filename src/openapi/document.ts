@@ -7,6 +7,7 @@ import {
   sessionSchema,
   signupSchema,
 } from '../auth/schemas.js';
+import { importResultSchema } from '../csv/schemas.js';
 import { deleteBusinessSchema } from '../business/schemas.js';
 import {
   channelListSchema,
@@ -113,6 +114,41 @@ const channelResponses = {
   502: error('`channel_not_reachable`'),
   503: error('`channels_unavailable`: the server has no public address'),
 };
+
+/** A list that the owner can take to a spreadsheet and back. */
+const csvPaths = (path: string, tag: string, list: string) => ({
+  [`${path}/csv`]: {
+    get: {
+      operationId: `export${tag}`,
+      summary: `The ${list} as a CSV file for a spreadsheet`,
+      security: accessToken,
+      responses: {
+        200: { description: 'The file', content: { 'text/csv': { schema: { type: 'string' } } } },
+        401: error('Not logged in'),
+      },
+    },
+    post: {
+      operationId: `import${tag}`,
+      summary: `Add and change ${list} from a CSV file. Rows with a problem are left out.`,
+      security: accessToken,
+      parameters: [
+        {
+          name: 'check',
+          in: 'query',
+          description: '`true` only says what would happen, and saves nothing',
+          schema: { type: 'string', enum: ['true', 'false'] },
+        },
+      ],
+      requestBody: { required: true, content: { 'application/octet-stream': binary } },
+      responses: {
+        200: json(importResultSchema, 'What was saved, and what was left out'),
+        401: error('Not logged in'),
+        413: error('`csv_too_large`: more than 1 MB'),
+        422: error('The file is not readable, has too many rows, or a column is missing'),
+      },
+    },
+  },
+});
 
 /** Describes the public API. The frontend generates its types from this. */
 export const openApiDocument = {
@@ -475,14 +511,24 @@ export const openApiDocument = {
     '/api/v1/orders': {
       get: {
         operationId: 'listOrders',
-        summary: 'The orders of the business, 100 at most',
+        summary: 'The newest orders of the business, 100 at most',
         security: accessToken,
+        parameters: [
+          {
+            name: 'search',
+            in: 'query',
+            description: 'A part of the number, the name or the phone number',
+            schema: { type: 'string', maxLength: 60 },
+          },
+        ],
         responses: {
           200: json(orderListSchema, 'The orders'),
           401: error('Not logged in'),
         },
       },
     },
+    ...csvPaths('/api/v1/orders', 'Orders', 'orders'),
+    ...csvPaths('/api/v1/shop/products', 'Products', 'products'),
     '/api/v1/orders/demo': {
       post: {
         operationId: 'addDemoOrders',
