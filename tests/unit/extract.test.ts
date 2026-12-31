@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { extractPassages } from '../../src/documents/extract.js';
 import { readFilename } from '../../src/documents/file.js';
 import { countTokens, createPassages, MAX_TOKENS } from '../../src/documents/passages.js';
-import type { DocumentType } from '../../src/generated/prisma/client.js';
+import type { FileType } from '../../src/documents/file.js';
 import { createPdf } from '../pdf.js';
 
-const read = (type: DocumentType, content: string | Buffer) =>
+const read = (type: FileType, content: string | Buffer) =>
   extractPassages(type, typeof content === 'string' ? Buffer.from(content) : content);
-const texts = async (type: DocumentType, content: string) =>
+const texts = async (type: FileType, content: string) =>
   (await read(type, content)).passages.map((passage) => passage.text);
 const problem = (code: string) => expect.objectContaining({ code }) as Error;
 
