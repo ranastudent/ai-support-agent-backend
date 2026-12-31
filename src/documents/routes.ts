@@ -30,7 +30,7 @@ export function createDocumentRouter({ service, accessTokens, wakeRunner }: Docu
     next();
   };
 
-  router.use('/documents', requireLogin(accessTokens), (_req, res, next) => {
+  router.use('/documents', requireLogin(accessTokens, 'manager'), (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });

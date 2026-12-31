@@ -9,7 +9,7 @@ export type ReportDependencies = { service: ReportService; accessTokens: AccessT
 
 export function createReportRouter({ service, accessTokens }: ReportDependencies) {
   const router = Router();
-  router.get('/report', requireLogin(accessTokens), async (req, res) => {
+  router.get('/report', requireLogin(accessTokens, 'manager'), async (req, res) => {
     const { timeZone } = parseBody(reportQuerySchema, req.query);
     const report = await service.get(getIdentity(res).tenantId, timeZone);
     res.set('Cache-Control', 'no-store').json(report);

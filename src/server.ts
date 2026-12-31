@@ -31,6 +31,7 @@ import { createNotificationService } from './notifications/service.js';
 import { createOrderService } from './orders/service.js';
 import { createReportService } from './reports/service.js';
 import { createShopService } from './shop/service.js';
+import { createTeamService } from './team/service.js';
 import { createTeachingService } from './teaching/service.js';
 import { createTicketService } from './tickets/service.js';
 import { createUsageService } from './usage/service.js';
@@ -99,6 +100,7 @@ const channelRunner = createChannelRunner({
   logger,
 });
 
+const accessTokens = createAccessTokens(env.JWT_SECRET);
 const app = createApp({
   logger,
   corsOrigins: env.CORS_ORIGINS,
@@ -108,7 +110,7 @@ const app = createApp({
   },
   auth: {
     service: createAuthService(database),
-    accessTokens: createAccessTokens(env.JWT_SECRET),
+    accessTokens,
     verifyGoogle: env.GOOGLE_CLIENT_ID ? createGoogleVerifier(env.GOOGLE_CLIENT_ID) : undefined,
     clientIpHeader: env.CLIENT_IP_HEADER,
     secureCookies: env.NODE_ENV === 'production',
@@ -137,6 +139,7 @@ const app = createApp({
   orders: createOrderService(database),
   reports: createReportService(database),
   shop: createShopService(database),
+  team: createTeamService(database, accessTokens),
   teaching: createTeachingService(database),
   tickets: createTicketService(database),
   usage: createUsageService(database),

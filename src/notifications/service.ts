@@ -14,6 +14,8 @@ export type Notice = {
   path: string;
   /** A newer notice with the same tag takes the place of the older one. */
   tag: string;
+  /** Not for the members of the team. */
+  onlyOwner?: boolean;
 };
 
 /** Tells an owner about something. It never fails, because the work itself is already done. */
@@ -22,8 +24,15 @@ export type Notify = (tenantId: string, notice: Notice) => void;
 type Dependencies = { database: Database; push: Push; logger: Logger };
 
 export function createNotificationService({ database, push, logger }: Dependencies) {
-  async function send(tenantId: string, { title, text, path, tag }: Notice): Promise<void> {
-    const devices = await withTenant(database, tenantId, (tx) => tx.pushSubscription.findMany());
+  async function send(
+    tenantId: string,
+    { title, text, path, tag, onlyOwner }: Notice,
+  ): Promise<void> {
+    const devices = await withTenant(database, tenantId, (tx) =>
+      tx.pushSubscription.findMany({
+        where: onlyOwner ? { user: { role: 'owner' } } : undefined,
+      }),
+    );
     const letters = [...text];
     const body = letters.length > MAX_TEXT ? `${letters.slice(0, MAX_TEXT).join('')}…` : text;
     const message = JSON.stringify({ title, body, path, tag });

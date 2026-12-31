@@ -40,7 +40,12 @@ const addShop = async (): Promise<Identity> => {
     data: { name: 'Shop', slug: crypto.randomUUID() },
   });
   const { id: userId } = await owner.user.create({
-    data: { tenantId, email: `${crypto.randomUUID()}@example.com`, passwordHash: 'x' },
+    data: {
+      role: 'owner',
+      tenantId,
+      email: `${crypto.randomUUID()}@example.com`,
+      passwordHash: 'x',
+    },
   });
   return { tenantId, userId };
 };

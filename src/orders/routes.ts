@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getIdentity, requireLogin } from '../auth/require-login.js';
+import { getIdentity, requireLogin, requireRole } from '../auth/require-login.js';
 import type { AccessTokens } from '../auth/tokens.js';
 import { addCsvRoutes } from '../csv/routes.js';
 import { HttpError, parseBody, readUuid } from '../http/errors.js';
@@ -11,7 +11,7 @@ export type OrderDependencies = { service: OrderService; accessTokens: AccessTok
 /** What the owner sees. A customer checks an order in the chat. */
 export function createOrderRouter({ service, accessTokens }: OrderDependencies) {
   const router = Router();
-  router.use('/orders', requireLogin(accessTokens), (_req, res, next) => {
+  router.use('/orders', requireLogin(accessTokens, 'staff'), (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });
@@ -23,7 +23,7 @@ export function createOrderRouter({ service, accessTokens }: OrderDependencies) 
 
   addCsvRoutes(router, '/orders', service);
 
-  router.post('/orders/demo', async (_req, res) => {
+  router.post('/orders/demo', requireRole('manager'), async (_req, res) => {
     res.status(201).json({ orders: await service.addDemoOrders(getIdentity(res).tenantId) });
   });
 
