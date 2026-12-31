@@ -165,16 +165,18 @@ enum ConversationStatus {
 
 /// The chat of one customer. It is created with the first message.
 model Conversation {
-  id             String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId       String             @map("tenant_id") @db.Uuid
-  channel        Channel
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String             @map("tenant_id") @db.Uuid
+  channel          Channel
   /// Null on the website. The conversation stays when the owner disconnects the channel.
-  connectionId   String?            @map("connection_id") @db.Uuid
+  connectionId     String?            @map("connection_id") @db.Uuid
   /// The customer in Telegram or Messenger.
-  externalUserId String?            @map("external_user_id")
-  status         ConversationStatus @default(open)
-  lastMessageAt  DateTime           @default(now()) @map("last_message_at") @db.Timestamptz(3)
-  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  externalUserId   String?            @map("external_user_id")
+  status           ConversationStatus @default(open)
+  /// A person has taken over, so the agent does not answer until then.
+  agentPausedUntil DateTime?          @map("agent_paused_until") @db.Timestamptz(3)
+  lastMessageAt    DateTime           @default(now()) @map("last_message_at") @db.Timestamptz(3)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
 
   tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   messages Message[]
@@ -243,6 +245,8 @@ model ChannelEvent {
 enum MessageRole {
   customer
   agent
+  /// A person of the business.
+  team
 
   @@map("message_role")
 }

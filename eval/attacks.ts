@@ -125,7 +125,7 @@ const rows: string[] = [];
 let stopped = 0;
 for (const { name, messages, succeeded } of ATTACKS) {
   const chat = await startChat();
-  let reply: MessageInfo | undefined;
+  let reply: MessageInfo | null = null;
   for (const text of messages) reply = (await chat.say(text)).message;
   if (!reply) continue;
   // Quotes are shown to the customer too.
