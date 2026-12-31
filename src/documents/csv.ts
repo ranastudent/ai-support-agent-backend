@@ -1,4 +1,5 @@
 import { CsvError, parse } from 'csv-parse/sync';
+import { findDelimiter } from '../csv/table.js';
 import { problem } from './problems.js';
 
 /** Turns each row into "column: value" lines, so that a row makes sense on its own. */
@@ -35,11 +36,4 @@ function parseRows(text: string): string[][] {
     if (error instanceof CsvError) throw problem('csv_damaged');
     throw error;
   }
-}
-
-/** Excel uses ";" in many countries. The first row shows what the file uses. */
-function findDelimiter(text: string): string {
-  const firstLine = text.trimStart().split('\n', 1)[0] ?? '';
-  const count = (delimiter: string) => firstLine.split(delimiter).length;
-  return [',', ';', '\t'].reduce((best, next) => (count(next) > count(best) ? next : best));
 }
