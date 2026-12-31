@@ -50,6 +50,11 @@ export function createConversationRouter({ service, accessTokens }: Conversation
     res.status(204).end();
   });
 
+  router.delete('/conversations/:id', async (req, res) => {
+    await service.remove(getIdentity(res).tenantId, readId(req.params.id));
+    res.status(204).end();
+  });
+
   return router;
 }
 

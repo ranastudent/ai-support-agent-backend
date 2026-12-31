@@ -1,0 +1,59 @@
+name: Watch the live app
+
+# Opens an issue when the live app does not answer, and closes it when it does again.
+# GitHub sends an email about both.
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      api:
+        description: Another address of the API, to test this check
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: watch
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      API: ${{ inputs.api || 'https://ai-support-agent-api-21ay.onrender.com' }}
+      SITE: https://ai-support-agent-web.onrender.com
+      TITLE: The live app does not answer
+    steps:
+      - name: Ask the API, its database and the website
+        id: check
+        # The free server sleeps, so the first answer can take two minutes.
+        run: |
+          problems=""
+          for url in "$API/api/v1/status" "$SITE/"; do
+            curl --silent --show-error --fail --location --output /dev/null \
+              --max-time 90 --retry 4 --retry-delay 15 --retry-all-errors "$url" \
+              || problems="$problems- $url"$'\n'
+          done
+          { echo "problems<<END"; printf '%s' "$problems"; echo "END"; } >> "$GITHUB_OUTPUT"
+
+      - name: Open or close the issue
+        env:
+          PROBLEMS: ${{ steps.check.outputs.problems }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          open=$(gh issue list --state open --author "app/github-actions" --limit 50 \
+            --json number,title --jq "[.[] | select(.title == env.TITLE)][0].number // empty")
+          if [ -n "$PROBLEMS" ] && [ -z "$open" ]; then
+            gh issue create --title "$TITLE" --body "No answer from:
+
+          $PROBLEMS
+          Details: $RUN"
+          elif [ -z "$PROBLEMS" ] && [ -n "$open" ]; then
+            gh issue close "$open" --comment "Everything answers again. $RUN"
+          fi
+          [ -z "$PROBLEMS" ]

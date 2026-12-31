@@ -1,5 +1,6 @@
 import type { AuthService } from '../src/auth/service.js';
 import { createAccessTokens } from '../src/auth/tokens.js';
+import type { BusinessService } from '../src/business/service.js';
 import type { ChannelService } from '../src/channels/service.js';
 import { createChannelSecrets } from '../src/channels/secrets.js';
 import type { ConversationService } from '../src/chat/conversations.js';
@@ -36,6 +37,7 @@ export function buildApp({
     documents: { service: {} as DocumentService, wakeRunner: () => undefined },
     widgets: {} as WidgetService,
     chat: { service: {} as ChatService, tokens: chatTokens },
+    business: {} as BusinessService,
     conversations: {} as ConversationService,
     notifications: {} as NotificationService,
     orders: {} as OrderService,

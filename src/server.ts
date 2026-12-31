@@ -2,7 +2,9 @@ import 'dotenv/config';
 import { createAiProvider } from './ai/provider.js';
 import { createGoogleVerifier } from './auth/google.js';
 import { createAuthService } from './auth/service.js';
+import { createFailureReporter } from './alerts/alerts.js';
 import { createAccessTokens } from './auth/tokens.js';
+import { createBusinessService } from './business/service.js';
 import { createMessenger } from './channels/messenger.js';
 import { createChannelRunner } from './channels/runner.js';
 import { createChannelSecrets } from './channels/secrets.js';
@@ -120,6 +122,16 @@ const app = createApp({
     service: chat,
     tokens: chatTokens,
   },
+  reportFailure: createFailureReporter({
+    database,
+    notify: notifications.notify,
+    logger,
+    email: env.ALERT_EMAIL?.trim().toLowerCase(),
+  }),
+  business: createBusinessService(database, async (tenantId) => {
+    const connected = await channels.list(tenantId);
+    for (const { id } of connected.channels) await channels.disconnect(tenantId, id);
+  }),
   conversations: createConversationService(database, (...message) => channels.deliver(...message)),
   notifications,
   orders: createOrderService(database),

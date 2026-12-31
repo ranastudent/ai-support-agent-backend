@@ -379,6 +379,13 @@ export function createChatService({
       if (count === 0) throw chatProblem('conversation_not_found');
     },
 
+    /** Deletes everything that the customer wrote. An order stays, because the shop delivers it. */
+    async forget({ tenantId, conversationId }: ChatIdentity): Promise<void> {
+      await withTenant(database, tenantId, (tx) =>
+        tx.conversation.deleteMany({ where: { id: conversationId } }),
+      );
+    },
+
     /** What the customer sees. Empty before the first message. */
     getChat({ tenantId, conversationId }: ChatIdentity): Promise<Chat> {
       return withTenant(database, tenantId, async (tx) => {

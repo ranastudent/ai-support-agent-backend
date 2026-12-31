@@ -120,6 +120,14 @@ export function createConversationService(database: Database, deliver: Deliver) 
       });
     },
 
+    /** With its messages, files and tickets. An order from the chat stays, because it is a sale. */
+    async remove(tenantId: string, id: string): Promise<void> {
+      const { count } = await withTenant(database, tenantId, (tx) =>
+        tx.conversation.deleteMany({ where: { id } }),
+      );
+      if (count === 0) throw chatProblem('conversation_not_found');
+    },
+
     async change(tenantId: string, id: string, change: ConversationChange): Promise<void> {
       const { status, agentPaused } = change;
       // After the end of a conversation, the agent answers the next question.
