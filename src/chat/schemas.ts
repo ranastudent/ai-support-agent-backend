@@ -73,6 +73,9 @@ export const messageSchema = z.object({
     z.object({ document: z.string(), page: z.number().int().nullable(), quote: z.string() }),
   ),
   voice: z.boolean().describe('The customer spoke this message, and the recording can be played'),
+  picture: z
+    .boolean()
+    .describe('The customer sent a picture. The text ends with what it shows, in brackets.'),
   createdAt: z.iso.datetime(),
 });
 
@@ -98,8 +101,13 @@ export const liveVoiceSchema = z.object({
   setup: z.record(z.string(), z.unknown()).describe('The first message to send'),
 });
 
+export const pictureCaptionSchema = z
+  .string()
+  .max(300, 'Use 300 characters at most.')
+  .transform((text) => text.replaceAll('\0', '').trim());
+
 export const sentVoiceSchema = sentMessageSchema.extend({
-  question: messageSchema.describe('What the customer said, as text'),
+  question: messageSchema.describe('What the customer said or showed, as text'),
 });
 
 export const conversationSchema = z.object({

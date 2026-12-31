@@ -6,10 +6,12 @@ import { createRateLimiter, enforceLimit } from '../http/rate-limit.js';
 import { createByteReader } from '../http/read-bytes.js';
 import { purchaseSchema } from '../shop/schemas.js';
 import type { WidgetService } from '../widget/service.js';
+import { MAX_PICTURE_BYTES } from './pictures.js';
 import { chatProblem } from './problems.js';
 import { isAllowedTimeZone } from './region.js';
 import {
   checkOrderFormSchema,
+  pictureCaptionSchema,
   rateChatSchema,
   sendMessageSchema,
   startChatSchema,
@@ -34,6 +36,7 @@ export type ChatDependencies = {
 const WINDOW_MS = 10 * 60_000;
 /** Recordings are kept in memory while the model listens, so only a few are accepted at once. */
 const MAX_RECORDINGS_AT_ONCE = 5;
+const readPicture = createByteReader(MAX_PICTURE_BYTES, () => chatProblem('picture_too_large'));
 const readRecording = createByteReader(MAX_VOICE_BYTES, () => chatProblem('voice_too_long'));
 
 /** What the widget on a website uses. Its visitors have no account. */
@@ -52,7 +55,9 @@ export function createChatRouter(deps: ChatDependencies) {
   /** Each order costs the shop a phone call, so invented ones must stay few. */
   const purchasesPerVisitor = createRateLimiter({ limit: 5, windowMs: 60 * 60_000 });
   const purchasesPerConnection = createRateLimiter({ limit: 30, windowMs: 60 * 60_000 });
+  const picturesPerTenant = createRateLimiter({ limit: 50, windowMs: 24 * 60 * 60_000 });
   let recordings = 0;
+  let pictures = 0;
 
   router.use('/chat', (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -154,6 +159,25 @@ export function createChatRouter(deps: ChatDependencies) {
     sendRecording(res, await service.getVoice(getChat(res), readMessageId(req.params.id)));
   });
 
+  /** The body is the picture. The words of the customer are in a header, so no log holds them. */
+  router.post('/chat/pictures', requireChat, async (req, res) => {
+    const caption = parseBody(pictureCaptionSchema, decodeCaption(req.get('X-Caption')));
+    enforceMessageLimits(req);
+    enforceLimit(picturesPerTenant, getChat(res).tenantId);
+    if (pictures >= MAX_RECORDINGS_AT_ONCE) throw chatProblem('picture_unavailable');
+    pictures += 1;
+    try {
+      const bytes = await readPicture(req, res);
+      res.status(201).json(await service.sendPicture(getChat(res), 'web', bytes, caption));
+    } finally {
+      pictures -= 1;
+    }
+  });
+
+  router.get('/chat/messages/:id/picture', requireChat, async (req, res) => {
+    sendRecording(res, await service.getPicture(getChat(res), readMessageId(req.params.id)));
+  });
+
   router.post('/chat/order', requireChat, async (req, res) => {
     const form = parseBody(checkOrderFormSchema, req.body);
     enforceMessageLimits(req);
@@ -187,4 +211,13 @@ export function createChatRouter(deps: ChatDependencies) {
   });
 
   return router;
+}
+
+/** A header holds only Latin letters, so the browser encodes the text like a part of an address. */
+function decodeCaption(header = ''): string | null {
+  try {
+    return decodeURIComponent(header);
+  } catch {
+    return null;
+  }
 }

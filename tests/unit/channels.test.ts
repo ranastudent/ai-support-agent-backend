@@ -10,6 +10,7 @@ const message = (changes: Partial<MessageInfo>): MessageInfo => ({
   form: null,
   sources: [],
   voice: false,
+  picture: false,
   createdAt: new Date().toISOString(),
   ...changes,
 });
