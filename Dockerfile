@@ -23,5 +23,5 @@ USER node
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
   CMD ["node", "-e", "fetch('http://localhost:' + (process.env.PORT || 4000) + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
-# Node gets the stop signal itself. Migrations are a separate command, see the README.
+# Node gets the stop signal itself. Migrations are a separate command, see docs/operations.md.
 CMD ["node", "dist/server.js"]
