@@ -18,7 +18,7 @@ export async function* exportBusiness(database: Database, tenantId: string) {
       select: {
         name: true,
         createdAt: true,
-        users: { select: { email: true, createdAt: true } },
+        users: { select: { name: true, role: true, email: true, createdAt: true } },
         widget: {
           select: { title: true, welcomeMessage: true, color: true, allowedOrigins: true },
         },

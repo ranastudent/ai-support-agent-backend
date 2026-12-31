@@ -52,7 +52,11 @@ describe('createGoogleVerifier', () => {
 });
 
 describe('Google routes', () => {
-  const identity = { userId: crypto.randomUUID(), tenantId: crypto.randomUUID() };
+  const identity = {
+    userId: crypto.randomUUID(),
+    tenantId: crypto.randomUUID(),
+    role: 'owner' as const,
+  };
   const session = { ...identity, refreshToken: 'refresh' };
 
   function setUp(

@@ -10,7 +10,7 @@ export type WidgetDependencies = { service: WidgetService; accessTokens: AccessT
 /** The settings in the dashboard. The chat itself is in `src/chat`. */
 export function createWidgetRouter({ service, accessTokens }: WidgetDependencies) {
   const router = Router();
-  router.use('/widget-settings', requireLogin(accessTokens), (_req, res, next) => {
+  router.use('/widget-settings', requireLogin(accessTokens, 'manager'), (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });
