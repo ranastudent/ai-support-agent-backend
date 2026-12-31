@@ -17,6 +17,19 @@ describe('GET /health', () => {
   });
 });
 
+describe('GET /api/v1/wake', () => {
+  it('answers any website without touching the database', async () => {
+    const database = vi.fn(ok);
+    const app = buildApp({ checks: { database, redis: null } });
+    const response = await request(app)
+      .get('/api/v1/wake')
+      .set('Origin', 'https://shop.example.com');
+    expect(response.status).toBe(204);
+    expect(response.headers['cross-origin-resource-policy']).toBe('cross-origin');
+    expect(database).not.toHaveBeenCalled();
+  });
+});
+
 describe('GET /api/v1/status', () => {
   it('is ok when the database answers and Redis is not used', async () => {
     const response = await request(buildApp()).get('/api/v1/status');

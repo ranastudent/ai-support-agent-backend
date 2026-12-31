@@ -5,6 +5,8 @@ import { createFakeAnswers, createFakeEmbeddings, createFakeTranscriber } from '
 import { createGeminiAnswers } from './gemini-answers.js';
 import { createGeminiEmbeddings } from './gemini-embeddings.js';
 import { createGeminiListener, createGeminiTranscriber } from './gemini-transcribe.js';
+import { createGeminiLive } from './gemini-live.js';
+import type { LiveSpeech } from './live-speech.js';
 import type { Transcriber } from './transcribe.js';
 
 /** `answers` and `transcribers` hold the models in the order in which they are tried. */
@@ -12,6 +14,8 @@ export type AiProvider = {
   embeddings: EmbeddingProvider;
   answers: AnswerModel[];
   transcribers: Transcriber[];
+  /** Null when words cannot appear while someone speaks. */
+  live: LiveSpeech | null;
 };
 
 /** Returns null when no provider is set up. */
@@ -25,6 +29,7 @@ export function createAiProvider({
       embeddings: createFakeEmbeddings(),
       answers: [createFakeAnswers()],
       transcribers: [createFakeTranscriber()],
+      live: null,
     };
   }
   if (!key) return null;
@@ -32,5 +37,6 @@ export function createAiProvider({
     embeddings: createGeminiEmbeddings(key),
     answers: ANSWER_MODELS.map((model) => createGeminiAnswers(key, model)),
     transcribers: [createGeminiTranscriber(key), createGeminiListener(key)],
+    live: createGeminiLive(key),
   };
 }

@@ -72,6 +72,13 @@ export function createApp(deps: AppDependencies) {
     res.json({ status: 'ok' });
   });
 
+  // A website with the widget calls this at once, so the free server is awake before the customer
+  // opens the chat. It leaves the database asleep too.
+  app.get('/api/v1/wake', (_req, res) => {
+    res.set({ 'Cache-Control': 'no-store', 'Cross-Origin-Resource-Policy': 'cross-origin' });
+    res.status(204).end();
+  });
+
   app.get('/api/v1/status', async (_req, res) => {
     const report = await getStatus(checks);
     res.status(report.status === 'ok' ? 200 : 503).json(report);
