@@ -205,6 +205,8 @@ describe('an order in the chat', () => {
   });
 
   it('is limited, because each one costs the shop a phone call', async () => {
+    // A mistake in the form does not count.
+    await customer('post', '/purchase', purchase({ phone: '12345' }));
     const statuses = [];
     for (let index = 0; index < 6; index++) {
       statuses.push((await customer('post', '/purchase', purchase())).status);
