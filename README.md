@@ -59,6 +59,7 @@ Claude, the AI model that also helped to write this project, graded every reply 
 - The owner answers what the agent did not know, and the agent tells the next customer.
 - Customers rate a chat, and the owner reads a report of the last 30 days.
 - Customers order products in the chat and pay in cash on delivery. The owner confirms, sends and tracks the order.
+- Orders and products come in and go out as CSV files, with English or Bengali column names. The owner sees what would change before anything is saved.
 - Customers send a picture and ask about it.
 - The owner downloads all data of the business, or deletes it for good. A customer deletes the own chat.
 - The owner sees every conversation, which ones wait for a person, and how much was used today.

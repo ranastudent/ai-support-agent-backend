@@ -1,6 +1,8 @@
+import type { ImportResult } from '../csv/schemas.js';
 import type { Database } from '../db/client.js';
 import { withTenant, type TenantTransaction } from '../db/tenant.js';
 import { Prisma, type Product as ProductRow } from '../generated/prisma/client.js';
+import { importProducts, writeProducts } from './csv.js';
 import { MAX_PRODUCTS, shopProblem } from './problems.js';
 import type { Product, ProductInput, Shop, ShopSettings } from './schemas.js';
 
@@ -36,6 +38,12 @@ export function createShopService(database: Database) {
       );
       if (count === 0) throw shopProblem('product_not_found');
     },
+
+    export: (tenantId: string): Promise<string> =>
+      withTenant(database, tenantId, async (tx) => writeProducts((await readShop(tx)).products)),
+
+    import: (tenantId: string, bytes: Buffer, onlyCheck: boolean): Promise<ImportResult> =>
+      withTenant(database, tenantId, (tx) => importProducts(tx, tenantId, bytes, onlyCheck)),
 
     /** Orders keep their own text, so they stay as they are. */
     async removeProduct(tenantId: string, id: string): Promise<void> {

@@ -19,6 +19,8 @@ export const orderSchema = z.object({
 
 export const orderListSchema = z.object({ orders: z.array(orderSchema) });
 
+export const listOrdersSchema = z.object({ search: z.string().trim().max(60).optional() });
+
 export const changeOrderSchema = z
   .object({ status, expectedOn: z.iso.date('Choose a day.').nullable() })
   .partial()

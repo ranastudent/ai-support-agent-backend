@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getIdentity, requireLogin } from '../auth/require-login.js';
 import type { AccessTokens } from '../auth/tokens.js';
+import { addCsvRoutes } from '../csv/routes.js';
 import { parseBody, readUuid } from '../http/errors.js';
 import { shopProblem } from './problems.js';
 import { productInputSchema, shopSettingsSchema } from './schemas.js';
@@ -25,6 +26,8 @@ export function createShopRouter({ service, accessTokens }: ShopDependencies) {
     await service.saveSettings(getIdentity(res).tenantId, settings);
     res.status(204).end();
   });
+
+  addCsvRoutes(router, '/shop/products', service);
 
   router.post('/shop/products', async (req, res) => {
     const input = parseBody(productInputSchema, req.body);
