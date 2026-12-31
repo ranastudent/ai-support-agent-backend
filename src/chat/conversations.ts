@@ -5,6 +5,7 @@ import type { Conversation, ConversationStatus } from '../generated/prisma/clien
 import { toMessage, withDetails } from './messages.js';
 import { isPaused, pauseEnd } from './pause.js';
 import { chatProblem } from './problems.js';
+import { readPicture } from './pictures.js';
 import { readVoice } from './recordings.js';
 import type {
   ConversationChange,
@@ -80,6 +81,10 @@ export function createConversationService(database: Database, deliver: Deliver) 
           })),
         };
       });
+    },
+
+    getPicture(tenantId: string, id: string, messageId: string): Promise<Recording> {
+      return withTenant(database, tenantId, (tx) => readPicture(tx, id, messageId));
     },
 
     getVoice(tenantId: string, id: string, messageId: string): Promise<Recording> {

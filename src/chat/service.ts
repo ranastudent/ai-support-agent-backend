@@ -5,6 +5,7 @@ import { createRateLimiter, enforceLimit } from '../http/rate-limit.js';
 import { isSameContact } from '../lib/contact.js';
 import { today } from '../lib/dates.js';
 import type { LiveSession } from '../ai/live-speech.js';
+import type { Picture } from '../ai/look.js';
 import type { Recording } from '../ai/transcribe.js';
 import { languageOf, type Language } from '../lib/language.js';
 import type { Notify } from '../notifications/service.js';
@@ -15,6 +16,7 @@ import type { Purchase, Shop } from '../shop/schemas.js';
 import { toReference } from '../tickets/service.js';
 import type { Deliver } from './conversations.js';
 import { createLimitReply, type Agent, type Question, type Reply } from './agent.js';
+import { deleteOldPictures, readPicture, writePicture, type Look } from './pictures.js';
 import { deleteOldVoice, readVoice } from './recordings.js';
 import { toMessage, withDetails } from './messages.js';
 import { isPaused } from './pause.js';
@@ -28,6 +30,9 @@ import type { Listen, OpenLive } from './voice.js';
 const HISTORY_LENGTH = 8;
 const MAX_MESSAGES_SHOWN = 200;
 
+/** What a customer sent together with the text of a message. */
+type Attached = { voice?: Recording; picture?: Picture };
+
 type Options = {
   database: Database;
   /** Null when no AI provider is set up. */
@@ -35,6 +40,8 @@ type Options = {
   /** Null when no AI provider is set up. */
   listen: Listen | null;
   openLive?: OpenLive | null;
+  /** Null when no AI provider is set up. */
+  look?: Look | null;
   /** Answers per day for all businesses together. */
   dailyAnswerLimit: number;
   notify?: Notify;
@@ -48,6 +55,7 @@ export function createChatService({
   agent,
   listen,
   openLive,
+  look,
   dailyAnswerLimit,
   notify = () => undefined,
   deliver = () => Promise.resolve(),
@@ -62,7 +70,7 @@ export function createChatService({
     identity: ChatIdentity,
     channel: Channel,
     message: string,
-    voice?: Recording,
+    attached?: Attached,
   ): Promise<{ question: Question | null; saved: MessageInfo }> {
     const { tenantId, conversationId } = identity;
     return withTenant(database, tenantId, async (tx) => {
@@ -72,7 +80,7 @@ export function createChatService({
         take: HISTORY_LENGTH,
         select: { role: true, content: true },
       });
-      const saved = await saveCustomerMessage(tx, identity, channel, message, voice);
+      const saved = await saveCustomerMessage(tx, identity, channel, message, attached);
       if (await waitsForPerson(tx, conversationId)) {
         await tx.conversation.update({
           where: { id: conversationId },
@@ -174,11 +182,11 @@ export function createChatService({
     identity: ChatIdentity,
     channel: Channel,
     text: string,
-    voice?: Recording,
+    attached?: Attached,
   ): Promise<SentVoice> {
     if (!agent) throw chatProblem('chat_unavailable');
     const startedAt = Date.now();
-    const { question, saved } = await saveQuestion(identity, channel, text, voice);
+    const { question, saved } = await saveQuestion(identity, channel, text, attached);
     const { tenantId, conversationId } = identity;
     const tellOwner = (title: string) =>
       notify(tenantId, {
@@ -226,9 +234,31 @@ export function createChatService({
     ): Promise<SentVoice> {
       if (!listen) throw chatProblem('voice_unavailable');
       return takeTurn(identity, async () => {
-        const { text, ...recording } = await listen(bytes, language);
-        return answer(identity, channel, text, recording);
+        const { text, ...voice } = await listen(bytes, language);
+        return answer(identity, channel, text, { voice });
       });
+    },
+
+    /** Saves a picture with a description of it, and answers both. */
+    sendPicture(
+      identity: ChatIdentity,
+      channel: Channel,
+      bytes: Buffer,
+      caption: string,
+    ): Promise<SentVoice> {
+      if (!look) throw chatProblem('picture_unavailable');
+      const { tenantId, conversationId } = identity;
+      return takeTurn(identity, async () => {
+        const language = caption
+          ? languageOf(caption)
+          : await withTenant(database, tenantId, (tx) => readLanguage(tx, conversationId));
+        const { text, ...picture } = await look(bytes, language);
+        return answer(identity, channel, writePicture(caption, text, language), { picture });
+      });
+    },
+
+    getPicture({ tenantId, conversationId }: ChatIdentity, messageId: string): Promise<Picture> {
+      return withTenant(database, tenantId, (tx) => readPicture(tx, conversationId, messageId));
     },
 
     getVoice({ tenantId, conversationId }: ChatIdentity, messageId: string): Promise<Recording> {
@@ -381,7 +411,7 @@ async function saveCustomerMessage(
   { tenantId, conversationId }: ChatIdentity,
   channel: Channel,
   content: string,
-  voice?: Recording,
+  { voice, picture }: Attached = {},
 ): Promise<MessageInfo> {
   await tx.conversation.createMany({
     data: [{ id: conversationId, tenantId, channel }],
@@ -400,6 +430,14 @@ async function saveCustomerMessage(
     // Each new recording also removes the old ones, so no timer has to wake the database.
     await deleteOldVoice(tx);
   }
+  if (picture) {
+    const { mimeType, bytes } = picture;
+    await tx.picture.create({
+      data: { tenantId, messageId: message.id, mimeType, image: new Uint8Array(bytes) },
+      select: { messageId: true },
+    });
+    await deleteOldPictures(tx);
+  }
   await tx.conversation.update({
     where: { id: conversationId },
     data: { lastMessageAt: new Date() },
@@ -409,7 +447,11 @@ async function saveCustomerMessage(
     where: { id: conversationId, status: 'closed' },
     data: { status: 'open' },
   });
-  return { ...toMessage(message), voice: voice !== undefined };
+  return {
+    ...toMessage(message),
+    voice: voice !== undefined,
+    picture: picture !== undefined,
+  };
 }
 
 type NewMessage = Omit<

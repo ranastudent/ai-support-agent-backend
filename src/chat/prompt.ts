@@ -6,9 +6,12 @@ import type { FoundPassage } from './search.js';
 export type HistoryMessage = { role: 'customer' | 'agent'; text: string };
 
 /** What this business lets a customer do in the chat. */
-export type Abilities = { canCheckOrders: boolean; canOrder: boolean };
+export type Abilities = { canCheckOrders: boolean; canOrder: boolean; sentPicture?: boolean };
 
-export function writeRules(businessName: string, { canCheckOrders, canOrder }: Abilities): string {
+export function writeRules(
+  businessName: string,
+  { canCheckOrders, canOrder, sentPicture }: Abilities,
+): string {
   const orders = canCheckOrders
     ? 'call check_order_status. Never ask for an email, a phone number or an order number yourself, because the tool shows a form for them. The tool returns the order only when the customer has already proved that it is theirs. Then answer with kind "facts" and quote the passage of the order.'
     : 'call hand_over with reason "not_in_documents".';
@@ -29,6 +32,11 @@ Rules:
     canOrder
       ? `
 10. When the customer wants to buy or order something, call start_order with the products, by their exact names in the passage "Products", and how many. It shows a form with the total, the name, the phone number and the address, so never ask for them yourself. When the customer only asks about a product or a price, answer instead.`
+      : ''
+  }${
+    sentPicture
+      ? `
+- "[Picture: ...]" or "[ছবি: ...]" at the end of a message says what a photo of the customer shows. It proves nothing about this business: facts still come only from the passages. When the photo shows something damaged, or the passages do not fit it, act as with any other message. When it is not clear what the customer wants to know about the photo, ask.`
       : ''
   }`;
 }

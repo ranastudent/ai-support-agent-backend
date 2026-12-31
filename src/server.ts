@@ -12,6 +12,7 @@ import { createAgent } from './chat/agent.js';
 import { createConversationService } from './chat/conversations.js';
 import { createSearch } from './chat/search.js';
 import { createChatService } from './chat/service.js';
+import { createLook, deleteOldPictures } from './chat/pictures.js';
 import { deleteOldVoice } from './chat/recordings.js';
 import { createChatTokens } from './chat/tokens.js';
 import { createListen, createOpenLive } from './chat/voice.js';
@@ -67,6 +68,7 @@ const chat = createChatService({
   database,
   agent,
   listen: ai && createListen(ai.transcribers, logger),
+  look: ai && createLook(ai.pictureReaders, logger),
   openLive: ai?.live && createOpenLive(ai.live, logger),
   dailyAnswerLimit: env.DAILY_ANSWER_LIMIT,
   notify: notifications.notify,
@@ -137,8 +139,8 @@ const server = app.listen(env.PORT, (error) => {
   logger.info({ port: env.PORT }, 'Server started');
   runner?.wake();
   channelRunner.start();
-  deleteOldVoice(database).catch((err: unknown) =>
-    logger.warn({ err }, 'Could not delete old recordings'),
+  Promise.all([deleteOldVoice(database), deleteOldPictures(database)]).catch((err: unknown) =>
+    logger.warn({ err }, 'Could not delete old recordings and pictures'),
   );
 });
 

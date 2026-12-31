@@ -21,6 +21,7 @@ import {
   writeTurns,
   type HistoryMessage,
 } from './prompt.js';
+import { hasPicture } from './pictures.js';
 import { isQuoteFrom } from './quotes.js';
 import type { FoundPassage, Search } from './search.js';
 import { getTexts, handoverText } from './texts.js';
@@ -95,6 +96,7 @@ type Decision =
 export function createAgent(search: Search, models: AnswerModel[], logger: Logger) {
   return async function reply(question: Question): Promise<Reply> {
     const { tenantId, businessName, message, history, orders, shop = null } = question;
+    const sentPicture = [message, ...history.map(({ text }) => text)].some(hasPicture);
     const signal = AbortSignal.timeout(DEADLINE_MS);
     const details = {
       model: null as string | null,
@@ -108,7 +110,7 @@ export function createAgent(search: Search, models: AnswerModel[], logger: Logge
     async function askModel(model: AnswerModel, found: FoundPassage[]): Promise<Result> {
       const passages = shop ? [...found, writeCatalog(shop)] : [...found];
       const turns: Turn[] = writeTurns(history, message, passages);
-      const abilities = { canCheckOrders: orders.available, canOrder: canOrder(shop) };
+      const abilities = { canCheckOrders: orders.available, canOrder: canOrder(shop), sentPicture };
       const rules = writeRules(businessName, abilities);
       const tools = getTools(abilities);
       details.model = model.name;
