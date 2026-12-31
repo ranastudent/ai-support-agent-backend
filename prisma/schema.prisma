@@ -178,6 +178,10 @@ model Conversation {
   status           ConversationStatus @default(open)
   /// A person has taken over, so the agent does not answer until then.
   agentPausedUntil DateTime?          @map("agent_paused_until") @db.Timestamptz(3)
+  /// From 1 to 5 stars, given by the customer.
+  rating           Int?               @db.SmallInt
+  ratingComment    String?            @map("rating_comment")
+  ratedAt          DateTime?          @map("rated_at") @db.Timestamptz(3)
   lastMessageAt    DateTime           @default(now()) @map("last_message_at") @db.Timestamptz(3)
   createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
 
