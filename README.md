@@ -22,7 +22,7 @@ The dashboard is also a Progressive Web App (PWA): open the live site in Chrome 
 - [Architecture](#architecture)
 - [How well it answers](#how-well-it-answers)
 - [Tech stack](#tech-stack)
-- [Getting started](#getting-started)
+- [Run it on your own computer](#run-it-on-your-own-computer)
 - [Environment variables](#environment-variables)
 - [Commands](#commands)
 - [API overview](#api-overview)
@@ -119,33 +119,133 @@ Claude, the AI model that also helped to write this project, graded every reply 
 | Tests      | Vitest, Supertest                                                        |
 | Delivery   | GitHub Actions, Docker, Render                                           |
 
-## Getting started
+## Run it on your own computer
 
-You need Node.js 24 and a free [Neon](https://neon.com) project. Docker is not needed.
+This guide takes you from nothing to a working copy on Windows, macOS or Linux. The project has two parts, and you need both: this backend (the API) and the [frontend](https://github.com/ranastudent/ai-support-agent-frontend) (the dashboard and the chat). Set up the backend first.
 
-1. Get the code and install the packages:
+### What you need
 
-   ```sh
-   git clone https://github.com/ranastudent/ai-support-agent-backend.git
-   cd ai-support-agent-backend
-   npm install
-   ```
+| Tool                                                   | Why                                                                                            |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| [Git](https://git-scm.com/downloads)                   | Downloads the code                                                                             |
+| [Node.js 24](https://nodejs.org)                       | Runs the project. Check it with `node -v`, which must start with `v24`                         |
+| A [Neon](https://neon.com) account                     | A free PostgreSQL database online. With Docker you can use a database on your computer instead |
+| A [Gemini API key](https://aistudio.google.com/apikey) | Optional. Without it, a simple test mode answers                                               |
 
-2. Copy `.env.example` to `.env` and follow the notes in it to fill in `DIRECT_URL`, `DATABASE_URL` and `JWT_SECRET`.
-3. To upload documents and get answers, also set `GEMINI_API_KEY`, or set `AI_PROVIDER=fake` to try it without a key.
-4. Create the tables and the limited database login that the API uses:
+### 1. Get the code
 
-   ```sh
-   npm run db:deploy
-   ```
+Open a terminal (on Windows: PowerShell) in the folder where you keep your projects:
 
-5. Start the API at http://localhost:4000:
+```sh
+mkdir ai-support-agent
+cd ai-support-agent
+git clone https://github.com/ranastudent/ai-support-agent-backend.git
+git clone https://github.com/ranastudent/ai-support-agent-frontend.git
+cd ai-support-agent-backend
+npm ci
+```
 
-   ```sh
-   npm run dev
-   ```
+`npm ci` installs exactly the package versions that the project was tested with.
 
-The dashboard and the chat are in the [frontend repository](https://github.com/ranastudent/ai-support-agent-frontend).
+### 2. Create the settings file
+
+```sh
+cp .env.example .env
+```
+
+Open `.env` in your editor. The next steps fill in the empty lines. This file holds secrets, so never commit it. Git ignores it already.
+
+### 3. Prepare a database
+
+Choose **one** of the two ways.
+
+**A. Neon (online, no Docker)**
+
+1. Create a project in the [Neon Console](https://console.neon.tech) and press **Connect**.
+2. Turn **Connection pooling** off, copy the connection string, and paste it after `DIRECT_URL=`.
+3. Turn **Connection pooling** on, copy the string again, and paste it after `DATABASE_URL=`. Its host contains `-pooler`.
+4. In `DATABASE_URL` only, replace the user name with `app_user`, and the password with a long one that you make up from letters and numbers. You do not need to create this user: step 5 does it.
+
+The two lines then look like this:
+
+```sh
+DIRECT_URL=postgresql://neondb_owner:PASSWORD_FROM_NEON@ep-example-123.region.aws.neon.tech/neondb?sslmode=require
+DATABASE_URL=postgresql://app_user:YOUR_OWN_LONG_PASSWORD@ep-example-123-pooler.region.aws.neon.tech/neondb?sslmode=require
+```
+
+**B. Docker (on your computer)**
+
+```sh
+docker run --name support-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 -d pgvector/pgvector:pg18
+```
+
+```sh
+DIRECT_URL=postgresql://postgres:postgres@localhost:5432/postgres
+DATABASE_URL=postgresql://app_user:YOUR_OWN_LONG_PASSWORD@localhost:5432/postgres
+```
+
+The API uses the limited user `app_user`, because the database owner could go around the rules that keep businesses apart.
+
+### 4. Fill in the other settings
+
+- `JWT_SECRET`: run this command and paste the result.
+
+  ```sh
+  node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+  ```
+
+- **With a Gemini key:** paste it after `GEMINI_API_KEY=`.
+- **Without a key:** set `AI_PROVIDER=fake`. Everything works, but this mode only looks for equal words, so its answers are poor.
+
+The rest can stay as it is. All settings are explained in [Environment variables](#environment-variables).
+
+### 5. Create the tables and start the API
+
+```sh
+npm run db:deploy
+npm run dev
+```
+
+The first command must end with `Database role is ready.` Then open http://localhost:4000/api/v1/status. It should show `"status":"ok"` and `"database":"ok"`. Redis is `disabled`, which is fine.
+
+### 6. Start the frontend
+
+Leave the API running, and open a **second** terminal in the folder `ai-support-agent`:
+
+```sh
+cd ai-support-agent-frontend
+npm ci
+npm run dev
+```
+
+### 7. Try it
+
+1. Open http://localhost:5173/signup and create an account. The email is not checked, so `owner@example.com` works.
+2. Open **Documents**, upload a small TXT or PDF file, and wait until it says **Ready**.
+3. Open **Chat widget**, press **Try it on a test page**, and ask the chat something from your file.
+
+Press `Ctrl + C` in a terminal to stop that part. The next time, only `npm run dev` in both folders is needed.
+
+### Get a newer version
+
+Run this in both folders, and `npm run db:deploy` in the backend as well:
+
+```sh
+git pull
+npm ci
+```
+
+### If something does not work
+
+| What you see                                         | What to do                                                                        |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `Unsupported engine`, or odd errors while installing | Check `node -v`. The project needs Node.js 24                                     |
+| PowerShell says that running scripts is disabled     | Use `npm.cmd` instead of `npm`, or use Command Prompt, where `copy` replaces `cp` |
+| `Invalid environment variables`                      | The message names the line in `.env` that is missing or wrong                     |
+| `DATABASE_URL must log in as "app_user"`             | Change the user name in `DATABASE_URL`, not in `DIRECT_URL`                       |
+| `EADDRINUSE`                                         | Another program uses port 4000. Stop it, or an older copy of the API              |
+| The website opens, but signup fails                  | Check that the API is still running in the other terminal                         |
+| Uploads or answers are off                           | Set `GEMINI_API_KEY`, or `AI_PROVIDER=fake`, and start the API again              |
 
 ## Environment variables
 
