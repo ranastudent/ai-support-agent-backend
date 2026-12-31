@@ -58,12 +58,16 @@ Claude, the AI model that also helped to write this project, graded every reply 
 - The owner gets a notification on the phone or computer when a customer needs a person.
 - The owner answers what the agent did not know, and the agent tells the next customer.
 - Customers rate a chat, and the owner reads a report of the last 30 days.
+- Customers order products in the chat and pay in cash on delivery. The owner confirms, sends and tracks the order.
+- Customers send a picture and ask about it.
+- The owner downloads all data of the business, or deletes it for good. A customer deletes the own chat.
 - The owner sees every conversation, which ones wait for a person, and how much was used today.
 - One business cannot see or change another's data. The database enforces it, not only the code.
 - Startup stops with a clear message when an environment variable is missing or wrong.
 - `GET /health` says whether the server process is running.
 - `GET /api/v1/status` says whether the database and Redis are reachable.
 - Passwords, tokens and connection strings are removed from logs.
+- The developer gets a notification when the server fails (`ALERT_EMAIL`), and GitHub opens an issue when the live app does not answer.
 - CI checks every pull request against a real Postgres with pgvector and a real Redis.
 
 ## Stack
@@ -185,3 +189,7 @@ The first command creates the tables and the limited database login. Values in `
 ## Deployment
 
 Render web service on the free plan, deployed from `main` after CI passes. Each deploy runs the migrations with `DIRECT_URL`, checks the limited login in `DATABASE_URL`, and then starts the API. It sleeps after 15 idle minutes, so the first request can take about a minute.
+
+## Backups
+
+Neon can restore the live database to any moment of the last 6 hours (free plan). One snapshot is taken by hand before a risky migration. Beyond that, each business can download its own data from the dashboard as JSON. There is no daily backup, because the free plan has none and this repository is public.

@@ -4,11 +4,13 @@ import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import { createAuthRouter, type AuthDependencies } from '../auth/routes.js';
+import { createBusinessRouter, type BusinessDependencies } from '../business/routes.js';
 import {
   createChannelRouter,
   createWebhookRouter,
   type ChannelDependencies,
 } from '../channels/routes.js';
+import type { ReportFailure } from '../alerts/alerts.js';
 import {
   createConversationRouter,
   type ConversationDependencies,
@@ -37,6 +39,9 @@ export type AppDependencies = {
   documents: Omit<DocumentDependencies, 'accessTokens'>;
   widgets: WidgetDependencies['service'];
   chat: Pick<ChatDependencies, 'tokens' | 'service'>;
+  /** Called for every error that is the fault of the server. */
+  reportFailure?: ReportFailure;
+  business: BusinessDependencies['service'];
   conversations: ConversationDependencies['service'];
   notifications: NotificationDependencies['service'];
   orders: OrderDependencies['service'];
@@ -98,6 +103,7 @@ export function createApp(deps: AppDependencies) {
   app.use('/api/v1', createAuthRouter({ ...auth, allowedOrigins: corsOrigins }));
   app.use('/api/v1', createDocumentRouter({ ...documents, accessTokens }));
   app.use('/api/v1', createWidgetRouter({ service: widgets, accessTokens }));
+  app.use('/api/v1', createBusinessRouter({ service: deps.business, accessTokens }));
   app.use('/api/v1', createConversationRouter({ service: deps.conversations, accessTokens }));
   app.use('/api/v1', createNotificationRouter({ service: deps.notifications, accessTokens }));
   app.use('/api/v1', createOrderRouter({ service: deps.orders, accessTokens }));
@@ -134,6 +140,7 @@ export function createApp(deps: AppDependencies) {
       return;
     }
     req.log.error({ err: error }, 'Unhandled error');
+    deps.reportFailure?.({ method: req.method, path: req.path });
     res.status(500).json({ error: { code: 'internal_error', message: 'Something went wrong' } });
   };
   app.use(handleError);
