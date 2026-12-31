@@ -13,6 +13,11 @@ const PROBLEMS = {
   voice_unclear: [422, 'No words could be heard. Try again closer to the microphone, or type.'],
   voice_unavailable: [503, 'Voice does not work at the moment. Please type your message.'],
   voice_not_found: [404, 'This recording does not exist any more.'],
+  channel_disconnected: [
+    409,
+    'This customer wrote on a channel that is not connected any more, so nothing can be sent.',
+  ],
+  not_delivered: [502, 'The message could not be delivered. The customer may have left the chat.'],
   conversation_not_found: [404, 'This conversation does not exist.'],
 } as const satisfies Record<string, readonly [number, string]>;
 
