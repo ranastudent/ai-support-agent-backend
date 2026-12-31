@@ -98,7 +98,7 @@ const app = createApp({
     service: chat,
     tokens: createChatTokens(env.JWT_SECRET),
   },
-  conversations: createConversationService(database),
+  conversations: createConversationService(database, (...message) => channels.deliver(...message)),
   orders: createOrderService(database),
   tickets: createTicketService(database),
   usage: createUsageService(database),

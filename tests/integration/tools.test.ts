@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeAnswers, createFakeEmbeddings } from '../../src/ai/fake.js';
 import { createAgent } from '../../src/chat/agent.js';
 import { createConversationService } from '../../src/chat/conversations.js';
-import type { Chat, SentMessage } from '../../src/chat/schemas.js';
+import type { Chat, MessageInfo } from '../../src/chat/schemas.js';
 import { createSearch } from '../../src/chat/search.js';
 import { createChatService } from '../../src/chat/service.js';
 import { createDatabase } from '../../src/db/client.js';
@@ -24,6 +24,9 @@ const logger = createLogger({ level: 'silent' });
 const search = createSearch(database, createFakeEmbeddings());
 const agent = createAgent(search, [createFakeAnswers()], logger);
 
+/** No person takes over in these tests, so there is always an answer. */
+type Answer = { status: string; message: MessageInfo };
+
 let app: ReturnType<typeof buildApp>;
 let a: string;
 let b: string;
@@ -34,7 +37,9 @@ function build(dailyAnswerLimit: number) {
       service: createChatService({ database, agent, listen: null, dailyAnswerLimit }),
       tokens: chatTokens,
     },
-    conversations: createConversationService(database),
+    conversations: createConversationService(database, () =>
+      Promise.reject(new Error('Not in use')),
+    ),
     orders: createOrderService(database),
     tickets: createTicketService(database),
     usage: createUsageService(database),
@@ -72,7 +77,7 @@ const startChat = (tenantId = a) =>
 const post = (token: string, path: string, body: object) =>
   request(app).post(`/api/v1/chat${path}`).set('Authorization', `Bearer ${token}`).send(body);
 const say = async (token: string, text: string) =>
-  (await post(token, '/messages', { text })).body as SentMessage;
+  (await post(token, '/messages', { text })).body as Answer;
 const contact = 'tanvir@example.com';
 
 describe('order check', () => {
@@ -84,7 +89,7 @@ describe('order check', () => {
 
     const shown = await post(token, '/order', { orderNumber: 'dt 1002', contact });
     expect(shown.status).toBe(201);
-    expect((shown.body as SentMessage).message.text).toMatch(/^Order DT-1002 is on the way/);
+    expect((shown.body as Answer).message.text).toMatch(/^Order DT-1002 is on the way/);
 
     const again = await say(token, 'Is my order late?');
     expect(again.message).toMatchObject({
@@ -154,7 +159,7 @@ describe('tickets', () => {
     const asked = await say(token, 'The cup arrived broken');
     expect(asked).toMatchObject({ status: 'open', message: { form: { type: 'ticket' } } });
     const form = { message: 'The cup arrived broken', contact: '01000009999' };
-    const sent = (await post(token, '/ticket', form)).body as SentMessage;
+    const sent = (await post(token, '/ticket', form)).body as Answer;
     expect(sent.status).toBe('needs_human');
 
     const { tickets, open } = (await call(a, 'get', '/tickets')).body as TicketList;

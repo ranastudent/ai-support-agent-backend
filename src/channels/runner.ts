@@ -117,7 +117,7 @@ export function createChannelRunner({
       // Only a courtesy, so a failure does not matter.
       void adapter.showTyping(keys, userId).catch(() => undefined);
       const reply = await answer(connection, { userId, text }, adapter.maxLength);
-      await send(adapter, keys, userId, reply);
+      if (reply !== null) await send(adapter, keys, userId, reply);
       await finish('done');
     } catch (error) {
       if (error instanceof ChannelError) {
@@ -136,11 +136,12 @@ export function createChannelRunner({
     }
   }
 
+  /** Null when a person will answer. */
   async function answer(
     connection: FoundConnection,
     { userId, text }: Event,
     maxLength: number,
-  ): Promise<string> {
+  ): Promise<string | null> {
     const { id: connectionId, tenantId, channel } = connection;
     const texts = getChannelTexts(languageOf(text ?? ''));
     let conversationId = await findConversation(connection, userId);
@@ -167,7 +168,7 @@ export function createChannelRunner({
           : filled?.type === 'ticket'
             ? await chat.openTicket(identity, channel, filled)
             : await chat.send(identity, channel, text.trim().slice(0, MAX_LENGTH));
-      return formatReply(message, maxLength);
+      return message && formatReply(message, maxLength);
     } catch (error) {
       if (!(error instanceof HttpError)) throw error;
       if (error.code === 'order_not_found') {

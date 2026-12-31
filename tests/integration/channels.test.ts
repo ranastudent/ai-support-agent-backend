@@ -9,6 +9,7 @@ import { createChannelService } from '../../src/channels/service.js';
 import { createTelegram } from '../../src/channels/telegram.js';
 import { createAgent } from '../../src/chat/agent.js';
 import { createSearch } from '../../src/chat/search.js';
+import { createConversationService } from '../../src/chat/conversations.js';
 import { createChatService } from '../../src/chat/service.js';
 import { createDatabase } from '../../src/db/client.js';
 import { createLogger } from '../../src/lib/logger.js';
@@ -82,7 +83,10 @@ beforeEach(async () => {
     logger,
     sendRetryMs: 1,
   });
-  app = buildApp({ channels: { service, secrets: channelSecrets, wake: runner.wake } });
+  app = buildApp({
+    channels: { service, secrets: channelSecrets, wake: runner.wake },
+    conversations: createConversationService(database, (...message) => service.deliver(...message)),
+  });
 });
 afterEach(async () => {
   await runner.stop();
@@ -270,6 +274,34 @@ describe('a Telegram chat', () => {
       expect(await owner.channelEvent.count({ where: { status: 'failed' } })).toBe(1),
     );
     expect(sent()).toHaveLength(3);
+  });
+
+  it('brings the answer of a person, and then the agent is quiet', async () => {
+    const { id } = await connectBot();
+    await start(id);
+    await say(id, 'Hello');
+    const { id: conversation } = await owner.conversation.findFirstOrThrow();
+    const reply = (text: string) =>
+      call(a, 'post', `/conversations/${conversation}/messages`, { text });
+    expect((await reply('This is Rina from the shop.')).status).toBe(201);
+    expect(sent().at(-1)).toBe('This is Rina from the shop.');
+
+    const before = sent().length;
+    await deliver(id, update('Thanks, Rina'));
+    await vi.waitFor(async () =>
+      expect(await owner.channelEvent.count({ where: { status: { not: 'done' } } })).toBe(0),
+    );
+    expect(sent()).toHaveLength(before);
+    expect((await owner.conversation.findFirstOrThrow()).status).toBe('needs_human');
+
+    const count = await owner.message.count();
+    refuse = ({ method }) =>
+      method === 'sendMessage' ? Response.json({}, { status: 403 }) : undefined;
+    expect((await reply('Are you there?')).status).toBe(502);
+    await call(a, 'delete', `/channels/${id}`);
+    expect((await reply('Are you there?')).status).toBe(409);
+    // What did not arrive is not shown as sent.
+    expect(await owner.message.count()).toBe(count);
   });
 
   it('continues with work that a stopped server left behind', async () => {
