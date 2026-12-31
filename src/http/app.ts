@@ -15,6 +15,10 @@ import {
 } from '../chat/conversation-routes.js';
 import { createChatRouter, type ChatDependencies } from '../chat/widget-routes.js';
 import { createDocumentRouter, type DocumentDependencies } from '../documents/routes.js';
+import {
+  createNotificationRouter,
+  type NotificationDependencies,
+} from '../notifications/routes.js';
 import { createOrderRouter, type OrderDependencies } from '../orders/routes.js';
 import { createTicketRouter, type TicketDependencies } from '../tickets/routes.js';
 import { createUsageRouter, type UsageDependencies } from '../usage/routes.js';
@@ -31,6 +35,7 @@ export type AppDependencies = {
   widgets: WidgetDependencies['service'];
   chat: Pick<ChatDependencies, 'tokens' | 'service'>;
   conversations: ConversationDependencies['service'];
+  notifications: NotificationDependencies['service'];
   orders: OrderDependencies['service'];
   tickets: TicketDependencies['service'];
   usage: UsageDependencies['service'];
@@ -88,6 +93,7 @@ export function createApp(deps: AppDependencies) {
   app.use('/api/v1', createDocumentRouter({ ...documents, accessTokens }));
   app.use('/api/v1', createWidgetRouter({ service: widgets, accessTokens }));
   app.use('/api/v1', createConversationRouter({ service: deps.conversations, accessTokens }));
+  app.use('/api/v1', createNotificationRouter({ service: deps.notifications, accessTokens }));
   app.use('/api/v1', createOrderRouter({ service: deps.orders, accessTokens }));
   app.use('/api/v1', createTicketRouter({ service: deps.tickets, accessTokens }));
   app.use('/api/v1', createUsageRouter({ service: deps.usage, accessTokens }));

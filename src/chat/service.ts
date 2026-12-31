@@ -7,6 +7,7 @@ import { today } from '../lib/dates.js';
 import type { LiveSession } from '../ai/live-speech.js';
 import type { Recording } from '../ai/transcribe.js';
 import { languageOf, type Language } from '../lib/language.js';
+import type { Notify } from '../notifications/service.js';
 import { describeOrder, toOrderNumber, writeOrderReply } from '../orders/describe.js';
 import { toReference } from '../tickets/service.js';
 import { createLimitReply, type Agent, type Question, type Reply } from './agent.js';
@@ -32,6 +33,7 @@ type Options = {
   openLive?: OpenLive | null;
   /** Answers per day for all businesses together. */
   dailyAnswerLimit: number;
+  notify?: Notify;
 };
 
 /** What a customer does in a chat, on any channel. */
@@ -41,6 +43,7 @@ export function createChatService({
   listen,
   openLive,
   dailyAnswerLimit,
+  notify = () => undefined,
 }: Options) {
   /** Conversations that wait for an answer. One server instance runs at a time. */
   const answering = new Set<string>();
@@ -168,12 +171,23 @@ export function createChatService({
     if (!agent) throw chatProblem('chat_unavailable');
     const startedAt = Date.now();
     const { question, saved } = await saveQuestion(identity, channel, text, voice);
-    if (!question) return { status: 'needs_human', message: null, question: saved };
+    const { tenantId, conversationId } = identity;
+    const tellOwner = (title: string) =>
+      notify(tenantId, {
+        title,
+        text,
+        path: `/dashboard/conversations/${conversationId}`,
+        tag: conversationId,
+      });
+    if (!question) {
+      tellOwner('A customer wrote to you');
+      return { status: 'needs_human', message: null, question: saved };
+    }
     // No transaction is open while the model thinks.
-    const reply = (await claimAnswer(identity.tenantId))
-      ? await agent(question)
-      : createLimitReply(text);
-    return { ...(await saveReply(identity, reply, Date.now() - startedAt)), question: saved };
+    const reply = (await claimAnswer(tenantId)) ? await agent(question) : createLimitReply(text);
+    const sent = await saveReply(identity, reply, Date.now() - startedAt);
+    if (sent.message?.outcome === 'handover') tellOwner('A customer needs a person');
+    return { ...sent, question: saved };
   }
 
   return {
@@ -244,13 +258,13 @@ export function createChatService({
     },
 
     /** Sends a request to the team. Its contact is saved only in the ticket. */
-    openTicket(
+    async openTicket(
       identity: ChatIdentity,
       channel: Channel,
       { message, contact }: { message: string; contact: string },
     ): Promise<SentMessage> {
       const { tenantId, conversationId } = identity;
-      return withTenant(database, tenantId, async (tx) => {
+      const sent = await withTenant(database, tenantId, async (tx) => {
         await saveCustomerMessage(tx, identity, channel, message);
         const ticket = await tx.ticket.create({
           data: { tenantId, conversationId, message, contact },
@@ -261,6 +275,13 @@ export function createChatService({
           outcome: 'conversation',
         });
       });
+      notify(tenantId, {
+        title: 'New ticket',
+        text: message,
+        path: '/dashboard/tickets',
+        tag: conversationId,
+      });
+      return sent;
     },
 
     /** What the customer sees. Empty before the first message. */
