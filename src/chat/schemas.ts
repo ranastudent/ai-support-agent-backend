@@ -59,8 +59,13 @@ export const messageSchema = z.object({
   outcome: z.enum(['answered', 'conversation', 'handover']).nullable(),
   form: z
     .object({
-      type: z.enum(['order', 'ticket']),
-      value: z.string().nullable().describe('An order number, or a message to the team'),
+      type: z.enum(['order', 'ticket', 'purchase']),
+      value: z
+        .string()
+        .nullable()
+        .describe(
+          'An order number, a message to the team, or a JSON list of `{ productId, quantity }`',
+        ),
     })
     .nullable()
     .describe('A form to show below the message'),

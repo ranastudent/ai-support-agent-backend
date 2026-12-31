@@ -39,8 +39,15 @@ import { unusableFileCodes } from '../documents/problems.js';
 import { documentListSchema, documentSchema } from '../documents/schemas.js';
 import { errorSchema } from '../http/errors.js';
 import { healthSchema, statusSchema } from '../http/status.js';
-import { orderListSchema } from '../orders/schemas.js';
+import { changeOrderSchema, orderListSchema } from '../orders/schemas.js';
 import { reportSchema } from '../reports/schemas.js';
+import {
+  productInputSchema,
+  productSchema,
+  purchaseSchema,
+  shopSchema,
+  shopSettingsSchema,
+} from '../shop/schemas.js';
 import {
   taughtAnswerSchema,
   teachingSchema,
@@ -452,6 +459,81 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/v1/orders/{id}': {
+      patch: {
+        operationId: 'changeOrder',
+        summary: 'Change the state of an order, or the day it arrives',
+        security: accessToken,
+        parameters: [pathId],
+        requestBody: input(changeOrderSchema),
+        responses: {
+          204: { description: 'Changed' },
+          400: error('A field is wrong'),
+          401: error('Not logged in'),
+          404: error('`order_not_found`'),
+        },
+      },
+    },
+    '/api/v1/shop': {
+      get: {
+        operationId: 'getShop',
+        summary: 'Products, delivery, and whether customers can order in the chat',
+        security: accessToken,
+        responses: { 200: json(shopSchema, 'The shop'), 401: error('Not logged in') },
+      },
+      put: {
+        operationId: 'saveShopSettings',
+        summary: 'Turn orders in the chat on or off, and set the delivery',
+        security: accessToken,
+        requestBody: input(shopSettingsSchema),
+        responses: {
+          204: { description: 'Saved' },
+          400: error('A field is wrong'),
+          401: error('Not logged in'),
+        },
+      },
+    },
+    '/api/v1/shop/products': {
+      post: {
+        operationId: 'addProduct',
+        summary: 'Add a product',
+        security: accessToken,
+        requestBody: input(productInputSchema),
+        responses: {
+          201: json(productSchema, 'The product'),
+          400: error('A field is wrong'),
+          401: error('Not logged in'),
+          409: error('`product_exists`, `product_limit`'),
+        },
+      },
+    },
+    '/api/v1/shop/products/{id}': {
+      put: {
+        operationId: 'changeProduct',
+        summary: 'Change a product',
+        security: accessToken,
+        parameters: [pathId],
+        requestBody: input(productInputSchema),
+        responses: {
+          204: { description: 'Changed' },
+          400: error('A field is wrong'),
+          401: error('Not logged in'),
+          404: error('`product_not_found`'),
+          409: error('`product_exists`'),
+        },
+      },
+      delete: {
+        operationId: 'deleteProduct',
+        summary: 'Delete a product. Orders stay as they are.',
+        security: accessToken,
+        parameters: [pathId],
+        responses: {
+          204: { description: 'Deleted' },
+          401: error('Not logged in'),
+          404: error('`product_not_found`'),
+        },
+      },
+    },
     '/api/v1/teaching': {
       get: {
         operationId: 'getTeaching',
@@ -714,6 +796,33 @@ export const openApiDocument = {
           401: error('`chat_expired`'),
           404: error('`conversation_not_found`: nothing was written yet'),
           429: error('Too many messages'),
+        },
+      },
+    },
+    '/api/v1/chat/shop': {
+      get: {
+        operationId: 'getChatShop',
+        summary: 'What a customer can order in this chat',
+        security: chatToken,
+        responses: {
+          200: json(shopSchema, 'Products that are in stock, and the delivery'),
+          401: error('`chat_expired`'),
+          409: error('`orders_closed`'),
+        },
+      },
+    },
+    '/api/v1/chat/purchase': {
+      post: {
+        operationId: 'purchase',
+        summary: 'Order products, and pay in cash on delivery',
+        security: chatToken,
+        requestBody: input(purchaseSchema),
+        responses: {
+          201: json(sentMessageSchema, 'The order is saved'),
+          400: error('A field is missing or wrong'),
+          401: error('`chat_expired`'),
+          409: error('`orders_closed`, or `order_changed` when a price is not the same any more'),
+          429: error('Too many messages or orders'),
         },
       },
     },

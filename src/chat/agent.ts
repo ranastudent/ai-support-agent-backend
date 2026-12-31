@@ -5,6 +5,8 @@ import { AiError } from '../ai/error.js';
 import type { ChatForm, HandoverReason } from '../generated/prisma/client.js';
 import { isOtherScript, languageOf } from '../lib/language.js';
 import { toOrderNumber } from '../orders/describe.js';
+import { canOrder, describeCatalog } from '../shop/purchase.js';
+import type { Shop } from '../shop/schemas.js';
 import { findUnprovenClaim, findUnprovenPercent } from './claims.js';
 import { maskPersonalData } from './mask.js';
 import {
@@ -12,6 +14,7 @@ import {
   getTools,
   handOverSchema,
   openTicketSchema,
+  startOrderSchema,
   passageId,
   submitAnswerSchema,
   writeRules,
@@ -56,6 +59,8 @@ export type Question = {
     /** The customer proved in this conversation that these are theirs. */
     proven: ProvenOrder[];
   };
+  /** What the business sells in the chat. */
+  shop?: Shop | null;
 };
 
 const MAX_ROUNDS = 3;
@@ -89,7 +94,7 @@ type Decision =
  */
 export function createAgent(search: Search, models: AnswerModel[], logger: Logger) {
   return async function reply(question: Question): Promise<Reply> {
-    const { tenantId, businessName, message, history, orders } = question;
+    const { tenantId, businessName, message, history, orders, shop = null } = question;
     const signal = AbortSignal.timeout(DEADLINE_MS);
     const details = {
       model: null as string | null,
@@ -101,10 +106,11 @@ export function createAgent(search: Search, models: AnswerModel[], logger: Logge
     };
 
     async function askModel(model: AnswerModel, found: FoundPassage[]): Promise<Result> {
-      const passages = [...found];
+      const passages = shop ? [...found, writeCatalog(shop)] : [...found];
       const turns: Turn[] = writeTurns(history, message, passages);
-      const rules = writeRules(businessName, orders.available);
-      const tools = getTools(orders.available);
+      const abilities = { canCheckOrders: orders.available, canOrder: canOrder(shop) };
+      const rules = writeRules(businessName, abilities);
+      const tools = getTools(abilities);
       details.model = model.name;
 
       for (let round = 1; round <= MAX_ROUNDS; round++) {
@@ -201,7 +207,7 @@ function decide(
   question: Question,
   isLastRound: boolean,
 ): Decision {
-  const { message, orders } = question;
+  const { message, orders, shop = null } = question;
   switch (call.name) {
     case 'submit_answer':
       return checkAnswer(call.input, passages, message, isLastRound);
@@ -222,9 +228,40 @@ function decide(
       if (proven.length === 0) return showForm('order', number, message);
       return { type: 'continue', output: { passages: addOrders(proven, passages) } };
     }
+    case 'start_order':
+      return startOrder(call.input, shop, message);
     default:
       return reject('This tool does not exist.');
   }
+}
+
+const writeCatalog = (shop: Shop): FoundPassage => ({
+  id: 'catalog',
+  document: 'Products',
+  page: null,
+  text: describeCatalog(shop),
+  similarity: 0,
+});
+
+/** The form gets the products that the customer named. Every price comes from the shop. */
+function startOrder(input: unknown, shop: Shop | null, message: string): Decision {
+  if (!canOrder(shop)) return reject('This tool does not exist.');
+  const { data } = startOrderSchema.safeParse(input);
+  if (!data) return reject('The input does not match the description of the tool.');
+  const items: { productId: string; quantity: number }[] = [];
+  for (const { product: name, quantity } of data.items) {
+    const product = shop.products.find((known) => known.name.toLowerCase() === name.toLowerCase());
+    if (!product) {
+      return reject(
+        `${JSON.stringify(name)} is not a product. Use an exact name from the passage "Products", or an empty list when the customer named no product.`,
+      );
+    }
+    if (!product.inStock) {
+      return reject(`${JSON.stringify(name)} is sold out. Tell the customer with submit_answer.`);
+    }
+    items.push({ productId: product.id, quantity });
+  }
+  return showForm('purchase', JSON.stringify(items), message);
 }
 
 /** Makes the orders quotable like any other passage. */
@@ -246,7 +283,7 @@ function showForm(form: ChatForm, formValue: string | null, message: string): De
     type: 'finish',
     result: {
       outcome: 'conversation',
-      text: form === 'order' ? texts.order_form : texts.ticket_form,
+      text: texts[`${form}_form`],
       sources: [],
       handoverReason: null,
       form,

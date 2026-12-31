@@ -62,6 +62,14 @@ function choose({ passages, message }: ReturnType<typeof readRequest>, tools: To
     return { name: 'check_order_status', input: { order_number: number } };
   }
 
+  if (/\bbuy\b/i.test(message) && tools.some(({ name }) => name === 'start_order')) {
+    const names = passages.at(-1)?.text.match(/^.+(?=: \d+ taka)/gm) ?? [];
+    const items = names
+      .filter((name) => message.toLowerCase().includes(name.toLowerCase()))
+      .map((product) => ({ product, quantity: Number(/\d+/.exec(message)?.[0] ?? 1) }));
+    return { name: 'start_order', input: { items } };
+  }
+
   const asked = new Set(readWords(message).filter((word) => word.length > 3));
   const [best] = passages
     .flatMap(({ id, text }) => text.split('\n').map((line) => ({ id, line })))

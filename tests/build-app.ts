@@ -11,6 +11,7 @@ import { createLogger } from '../src/lib/logger.js';
 import type { NotificationService } from '../src/notifications/service.js';
 import type { OrderService } from '../src/orders/service.js';
 import type { ReportService } from '../src/reports/service.js';
+import type { ShopService } from '../src/shop/service.js';
 import type { TeachingService } from '../src/teaching/service.js';
 import type { TicketService } from '../src/tickets/service.js';
 import type { UsageService } from '../src/usage/service.js';
@@ -39,6 +40,7 @@ export function buildApp({
     notifications: {} as NotificationService,
     orders: {} as OrderService,
     reports: {} as ReportService,
+    shop: {} as ShopService,
     teaching: {} as TeachingService,
     tickets: {} as TicketService,
     usage: {} as UsageService,
