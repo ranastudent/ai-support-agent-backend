@@ -44,7 +44,7 @@ const status = z.enum(['open', 'needs_human', 'closed']);
 
 export const messageSchema = z.object({
   id: z.uuid(),
-  role: z.enum(['customer', 'agent']),
+  role: z.enum(['customer', 'agent', 'team']).describe('`team` is a person of the business'),
   text: z.string(),
   outcome: z.enum(['answered', 'conversation', 'handover']).nullable(),
   form: z
@@ -61,9 +61,16 @@ export const messageSchema = z.object({
   createdAt: z.iso.datetime(),
 });
 
-export const chatSchema = z.object({ status, messages: z.array(messageSchema) });
+export const chatSchema = z.object({
+  status,
+  agentPaused: z.boolean().describe('A person has taken over, so the agent does not answer'),
+  messages: z.array(messageSchema),
+});
 
-export const sentMessageSchema = z.object({ status, message: messageSchema });
+export const sentMessageSchema = z.object({
+  status,
+  message: messageSchema.nullable().describe('Null when a person will answer'),
+});
 
 /** What the customer chose above the recorder. Without it, the model decides. */
 export const voiceQuerySchema = z.object({ language: z.enum(['bn', 'en']).optional() });
@@ -83,6 +90,7 @@ export const conversationSchema = z.object({
   id: z.uuid(),
   channel: z.enum(['web', 'telegram', 'messenger']),
   status,
+  agentPaused: z.boolean().describe('A person has taken over, so the agent does not answer'),
   lastMessageAt: z.iso.datetime(),
   createdAt: z.iso.datetime(),
 });
@@ -126,12 +134,16 @@ export const listConversationsSchema = z.object({
   before: z.iso.datetime().optional(),
 });
 
-/** Only the agent marks a conversation as `needs_human`. */
-export const changeConversationSchema = z.object({ status: z.enum(['open', 'closed']) });
+/** Only the server marks a conversation as `needs_human`. */
+export const changeConversationSchema = z
+  .object({ status: z.enum(['open', 'closed']), agentPaused: z.boolean() })
+  .partial()
+  .refine((change) => Object.keys(change).length > 0, 'Nothing to change.');
 
 export type MessageInfo = z.output<typeof messageSchema>;
 export type SentMessage = z.output<typeof sentMessageSchema>;
 export type SentVoice = z.output<typeof sentVoiceSchema>;
+export type ConversationChange = z.output<typeof changeConversationSchema>;
 export type Chat = z.output<typeof chatSchema>;
 export type ConversationList = z.output<typeof conversationListSchema>;
 export type ConversationDetail = z.output<typeof conversationDetailSchema>;

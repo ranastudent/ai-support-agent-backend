@@ -12,6 +12,7 @@ import { toReference } from '../tickets/service.js';
 import { createLimitReply, type Agent, type Question, type Reply } from './agent.js';
 import { deleteOldVoice, readVoice } from './recordings.js';
 import { toMessage, withDetails } from './messages.js';
+import { isPaused } from './pause.js';
 import { chatProblem } from './problems.js';
 import type { Chat, MessageInfo, SentMessage, SentVoice } from './schemas.js';
 import { getTexts } from './texts.js';
@@ -52,7 +53,7 @@ export function createChatService({
     channel: Channel,
     message: string,
     voice?: Recording,
-  ): Promise<{ question: Question; saved: MessageInfo }> {
+  ): Promise<{ question: Question | null; saved: MessageInfo }> {
     const { tenantId, conversationId } = identity;
     return withTenant(database, tenantId, async (tx) => {
       const history = await tx.message.findMany({
@@ -62,6 +63,13 @@ export function createChatService({
         select: { role: true, content: true },
       });
       const saved = await saveCustomerMessage(tx, identity, channel, message, voice);
+      if (await waitsForPerson(tx, conversationId)) {
+        await tx.conversation.update({
+          where: { id: conversationId },
+          data: { status: 'needs_human' },
+        });
+        return { question: null, saved };
+      }
       const { name } = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId } });
       const proven = await tx.order.findMany({ where: { messages: { some: { conversationId } } } });
       const anyOrder = await tx.order.findFirst({ select: { id: true } });
@@ -69,7 +77,13 @@ export function createChatService({
         tenantId,
         businessName: name,
         message,
-        history: history.reverse().map(({ role, content }) => ({ role, text: content })),
+        history: history
+          .reverse()
+          .map(({ role, content }) =>
+            role === 'team'
+              ? { role: 'agent' as const, text: `(Written by a person of the team) ${content}` }
+              : { role, text: content },
+          ),
         orders: {
           available: anyOrder !== null,
           proven: proven.map((order) => ({ number: order.number, text: describeOrder(order) })),
@@ -90,9 +104,13 @@ export function createChatService({
     return row.claimed;
   }
 
-  function saveReply(identity: ChatIdentity, reply: Reply, latencyMs: number) {
+  function saveReply(
+    identity: ChatIdentity,
+    reply: Reply,
+    latencyMs: number,
+  ): Promise<SentMessage> {
     const { text, sources, toolCalls, requests, ...details } = reply;
-    const { tenantId } = identity;
+    const { tenantId, conversationId } = identity;
     return withTenant(database, tenantId, async (tx) => {
       const { inputTokens, outputTokens } = details;
       await tx.usageDaily.updateMany({
@@ -103,6 +121,8 @@ export function createChatService({
           outputTokens: { increment: outputTokens },
         },
       });
+      // A person was faster than the model.
+      if (await waitsForPerson(tx, conversationId)) return { status: 'open', message: null };
       const status = reply.outcome === 'handover' ? 'needs_human' : undefined;
       return saveAgentMessage(tx, identity, status, {
         content: text,
@@ -148,6 +168,7 @@ export function createChatService({
     if (!agent) throw chatProblem('chat_unavailable');
     const startedAt = Date.now();
     const { question, saved } = await saveQuestion(identity, channel, text, voice);
+    if (!question) return { status: 'needs_human', message: null, question: saved };
     // No transaction is open while the model thinks.
     const reply = (await claimAnswer(identity.tenantId))
       ? await agent(question)
@@ -254,6 +275,7 @@ export function createChatService({
         });
         return {
           status: conversation?.status ?? 'open',
+          agentPaused: isPaused(conversation),
           messages: messages.reverse().map(toMessage),
         };
       });
@@ -262,6 +284,10 @@ export function createChatService({
 }
 
 export type ChatService = ReturnType<typeof createChatService>;
+
+async function waitsForPerson(tx: TenantTransaction, conversationId: string): Promise<boolean> {
+  return isPaused(await tx.conversation.findUnique({ where: { id: conversationId } }));
+}
 
 async function saveCustomerMessage(
   tx: TenantTransaction,

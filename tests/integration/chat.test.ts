@@ -47,7 +47,9 @@ const chatService = createChatService({
   openLive: createOpenLive(openLive, logger),
   dailyAnswerLimit: 1000,
 });
-const conversations = createConversationService(database);
+const conversations = createConversationService(database, () =>
+  Promise.reject(new Error('A website needs no delivery')),
+);
 const widgets = createWidgetService(database);
 
 let app: ReturnType<typeof buildApp>;
@@ -291,6 +293,82 @@ describe('answering', () => {
     const service = createChatService({ database, agent: null, listen, dailyAnswerLimit: 1000 });
     app = buildApp({ widgets, chat: { service, tokens: chatTokens } });
     expect((await send(await startChat(), 'hello')).status).toBe(503);
+  });
+});
+
+describe('a person in the chat', () => {
+  const reply = (id: string, text: string, tenantId = a) =>
+    call(tenantId, 'post', `/conversations/${id}/messages`, { text });
+  const startWithQuestion = async () => {
+    const token = await startChat();
+    await send(token, 'Do you sell motorbikes?');
+    return { token, id: (await list()).conversations[0]?.id ?? '' };
+  };
+
+  it('answers the customer, and the agent is quiet until it is called back', async () => {
+    const { token, id } = await startWithQuestion();
+    const written = await reply(id, ' Yes, from May. ');
+    expect(written.status).toBe(201);
+    expect(written.body).toMatchObject({ role: 'team', text: 'Yes, from May.' });
+    const chat = await readChat(token);
+    expect(chat).toMatchObject({ status: 'open', agentPaused: true });
+    expect(chat.messages.at(-1)).toMatchObject({ role: 'team', text: 'Yes, from May.' });
+
+    ask.mockClear();
+    const next = await send(token, 'Can I return shoes?');
+    expect(next.status).toBe(201);
+    expect(next.body).toEqual({ status: 'needs_human', message: null });
+    expect(ask).not.toHaveBeenCalled();
+    expect((await list()).conversations[0]).toMatchObject({
+      status: 'needs_human',
+      agentPaused: true,
+      preview: 'Can I return shoes?',
+    });
+
+    const change = { agentPaused: false, status: 'open' };
+    expect((await call(a, 'patch', `/conversations/${id}`, change)).status).toBe(204);
+    const answered = await send(token, 'Can I return shoes?');
+    expect(answered.body).toMatchObject({ status: 'open', message: { outcome: 'answered' } });
+    // The model knows who said it.
+    expect(JSON.stringify(ask.mock.lastCall?.[0].turns)).toMatch(
+      /Written by a person of the team\) Yes, from May/,
+    );
+  });
+
+  it('keeps back an answer when a person was faster', async () => {
+    const { token, id } = await startWithQuestion();
+    ask.mockImplementation(async (...question) => {
+      await reply(id, 'I am here.');
+      return fakeAnswers.ask(...question);
+    });
+    expect((await send(token, 'Can I return shoes?')).body).toEqual({
+      status: 'open',
+      message: null,
+    });
+    expect((await readChat(token)).messages.at(-1)?.text).toBe('I am here.');
+  });
+
+  it('lets the agent come back after a day, and when the conversation ends', async () => {
+    const { token, id } = await startWithQuestion();
+    await reply(id, 'Hello');
+    await owner.conversation.update({
+      where: { id },
+      data: { agentPausedUntil: new Date(Date.now() - 1000) },
+    });
+    expect((await send(token, 'Can I return shoes?')).body).toMatchObject({
+      message: { outcome: 'answered' },
+    });
+    await reply(id, 'Bye');
+    await call(a, 'patch', `/conversations/${id}`, { status: 'closed' });
+    expect(await readChat(token)).toMatchObject({ status: 'closed', agentPaused: false });
+  });
+
+  it('refuses other businesses and empty input', async () => {
+    const { token, id } = await startWithQuestion();
+    expect((await reply(id, 'Hi', b)).status).toBe(404);
+    expect((await reply(id, '  ')).status).toBe(400);
+    expect((await call(a, 'patch', `/conversations/${id}`, {})).status).toBe(400);
+    expect((await readChat(token)).messages).toHaveLength(2);
   });
 });
 

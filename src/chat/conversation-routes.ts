@@ -5,7 +5,7 @@ import { parseBody, readUuid } from '../http/errors.js';
 import type { ConversationService } from './conversations.js';
 import { chatProblem } from './problems.js';
 import { readMessageId, sendRecording } from './voice-replies.js';
-import { changeConversationSchema, listConversationsSchema } from './schemas.js';
+import { changeConversationSchema, listConversationsSchema, sendMessageSchema } from './schemas.js';
 
 export type ConversationDependencies = { service: ConversationService; accessTokens: AccessTokens };
 
@@ -32,9 +32,15 @@ export function createConversationRouter({ service, accessTokens }: Conversation
     sendRecording(res, await service.getVoice(tenantId, readId(id), readMessageId(messageId)));
   });
 
+  router.post('/conversations/:id/messages', async (req, res) => {
+    const { text } = parseBody(sendMessageSchema, req.body);
+    const id = readId(req.params.id);
+    res.status(201).json(await service.reply(getIdentity(res).tenantId, id, text));
+  });
+
   router.patch('/conversations/:id', async (req, res) => {
-    const { status } = parseBody(changeConversationSchema, req.body);
-    await service.changeStatus(getIdentity(res).tenantId, readId(req.params.id), status);
+    const change = parseBody(changeConversationSchema, req.body);
+    await service.change(getIdentity(res).tenantId, readId(req.params.id), change);
     res.status(204).end();
   });
 

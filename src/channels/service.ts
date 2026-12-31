@@ -4,6 +4,7 @@ import { ZodError } from 'zod';
 import type { Database } from '../db/client.js';
 import { withTenant } from '../db/tenant.js';
 import { Prisma, type ChannelConnection } from '../generated/prisma/client.js';
+import { chatProblem } from '../chat/problems.js';
 import { HttpError } from '../http/errors.js';
 import {
   ChannelError,
@@ -143,6 +144,23 @@ export function createChannelService(deps: Dependencies) {
       if (!row) return null;
       const { sealed, ...connection } = row;
       return { id, ...connection, keys: readKeys(id, sealed) };
+    },
+
+    /** Sends a text that a person of the business wrote. */
+    async deliver(tenantId: string, id: string, userId: string, text: string): Promise<void> {
+      const connection = await withTenant(database, tenantId, (tx) =>
+        tx.channelConnection.findUnique({ where: { id } }),
+      );
+      if (!connection) throw chatProblem('channel_disconnected');
+      const { channel, encryptedSecret } = connection;
+      try {
+        const adapter = adapters[channel as ExternalChannel];
+        await adapter.send(readKeys(id, encryptedSecret), userId, text);
+      } catch (error) {
+        if (!(error instanceof ChannelError)) throw error;
+        logger.warn({ reason: error.message }, 'A reply of a person could not be sent');
+        throw chatProblem('not_delivered');
+      }
     },
 
     /** Saves messages once. The channel repeats a delivery when it is not sure that it arrived. */
