@@ -249,11 +249,12 @@ export function createChatService({
       if (!look) throw chatProblem('picture_unavailable');
       const { tenantId, conversationId } = identity;
       return takeTurn(identity, async () => {
-        const language = caption
-          ? languageOf(caption)
-          : await withTenant(database, tenantId, (tx) => readLanguage(tx, conversationId));
-        const { text, ...picture } = await look(bytes, language);
-        return answer(identity, channel, writePicture(caption, text, language), { picture });
+        const scene = await withTenant(database, tenantId, async (tx) => ({
+          language: caption ? languageOf(caption) : await readLanguage(tx, conversationId),
+          products: (await readCatalog(tx))?.products.map(({ name }) => name) ?? [],
+        }));
+        const { text, ...picture } = await look(bytes, scene);
+        return answer(identity, channel, writePicture(caption, text, scene.language), { picture });
       });
     },
 

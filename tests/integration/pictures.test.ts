@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiError } from '../../src/ai/error.js';
 import {
   createFakeAnswers,
@@ -72,6 +72,15 @@ afterAll(async () => {
 });
 
 describe('a picture in the chat', () => {
+  it('is described with the products of this shop at hand', async () => {
+    const describePicture = vi.fn<PictureReader['describe']>(() => Promise.resolve('A cup'));
+    app = build([{ name: 'spy', describe: describePicture }]);
+    await owner.product.deleteMany({ where: { tenantId: b } });
+    await owner.product.create({ data: { tenantId: b, name: 'Secret lamp', priceTaka: 900 } });
+    await send(photo(''), 'এটার দাম কত?');
+    expect(describePicture.mock.calls[0]?.[1]).toEqual({ language: 'bn', products: ['Clay cup'] });
+  });
+
   it('is described, answered and kept for the customer and the owner', async () => {
     const sent = await send(photo('A brown clay cup'), 'How much is this?');
     expect(sent.status).toBe(201);
