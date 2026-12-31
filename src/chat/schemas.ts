@@ -40,7 +40,17 @@ export const ticketFormSchema = z.object({
   contact,
 });
 
+export const rateChatSchema = z.object({
+  stars: z.int('Choose 1 to 5 stars.').min(1).max(5),
+  comment: z
+    .string()
+    .max(500, 'Use 500 characters at most.')
+    .transform((text) => text.replaceAll('\0', '').trim() || undefined)
+    .optional(),
+});
+
 const status = z.enum(['open', 'needs_human', 'closed']);
+const rating = z.number().int().nullable().describe('From 1 to 5 stars, given by the customer');
 
 export const messageSchema = z.object({
   id: z.uuid(),
@@ -64,6 +74,7 @@ export const messageSchema = z.object({
 export const chatSchema = z.object({
   status,
   agentPaused: z.boolean().describe('A person has taken over, so the agent does not answer'),
+  rating,
   messages: z.array(messageSchema),
 });
 
@@ -91,6 +102,8 @@ export const conversationSchema = z.object({
   channel: z.enum(['web', 'telegram', 'messenger']),
   status,
   agentPaused: z.boolean().describe('A person has taken over, so the agent does not answer'),
+  rating,
+  ratingComment: z.string().nullable(),
   lastMessageAt: z.iso.datetime(),
   createdAt: z.iso.datetime(),
 });
@@ -144,6 +157,7 @@ export type MessageInfo = z.output<typeof messageSchema>;
 export type SentMessage = z.output<typeof sentMessageSchema>;
 export type SentVoice = z.output<typeof sentVoiceSchema>;
 export type ConversationChange = z.output<typeof changeConversationSchema>;
+export type ChatRating = z.output<typeof rateChatSchema>;
 export type Chat = z.output<typeof chatSchema>;
 export type ConversationList = z.output<typeof conversationListSchema>;
 export type ConversationDetail = z.output<typeof conversationDetailSchema>;

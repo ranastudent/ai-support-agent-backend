@@ -27,6 +27,7 @@ import {
   sendMessageSchema,
   sentMessageSchema,
   startChatSchema,
+  rateChatSchema,
   ticketFormSchema,
 } from '../chat/schemas.js';
 import {
@@ -39,6 +40,7 @@ import { documentListSchema, documentSchema } from '../documents/schemas.js';
 import { errorSchema } from '../http/errors.js';
 import { healthSchema, statusSchema } from '../http/status.js';
 import { orderListSchema } from '../orders/schemas.js';
+import { reportSchema } from '../reports/schemas.js';
 import {
   taughtAnswerSchema,
   teachingSchema,
@@ -430,6 +432,26 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/v1/report': {
+      get: {
+        operationId: 'getReport',
+        summary: 'How well the agent works, with the ratings of customers',
+        security: accessToken,
+        parameters: [
+          {
+            name: 'timeZone',
+            in: 'query',
+            description: 'For the busy hours, such as `Asia/Dhaka`. The default is `UTC`.',
+            schema: { type: 'string' },
+          },
+        ],
+        responses: {
+          200: json(reportSchema, 'The last 30 days, and the 30 days before'),
+          400: error('This time zone does not exist'),
+          401: error('Not logged in'),
+        },
+      },
+    },
     '/api/v1/teaching': {
       get: {
         operationId: 'getTeaching',
@@ -677,6 +699,21 @@ export const openApiDocument = {
           401: error('`chat_expired`'),
           404: error('`order_not_found`: the number or the contact is wrong'),
           429: error('Too many attempts'),
+        },
+      },
+    },
+    '/api/v1/chat/rating': {
+      put: {
+        operationId: 'rateChat',
+        summary: 'Give the chat 1 to 5 stars, or change them',
+        security: chatToken,
+        requestBody: input(rateChatSchema),
+        responses: {
+          204: { description: 'Saved' },
+          400: error('A field is missing or wrong'),
+          401: error('`chat_expired`'),
+          404: error('`conversation_not_found`: nothing was written yet'),
+          429: error('Too many messages'),
         },
       },
     },

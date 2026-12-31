@@ -15,7 +15,7 @@ import { deleteOldVoice, readVoice } from './recordings.js';
 import { toMessage, withDetails } from './messages.js';
 import { isPaused } from './pause.js';
 import { chatProblem } from './problems.js';
-import type { Chat, MessageInfo, SentMessage, SentVoice } from './schemas.js';
+import type { Chat, ChatRating, MessageInfo, SentMessage, SentVoice } from './schemas.js';
 import { getTexts } from './texts.js';
 import type { ChatIdentity } from './tokens.js';
 import type { Listen, OpenLive } from './voice.js';
@@ -284,6 +284,20 @@ export function createChatService({
       return sent;
     },
 
+    /** The customer can change the rating later. A comment stays until a new one comes. */
+    async rate(
+      { tenantId, conversationId }: ChatIdentity,
+      { stars, comment }: ChatRating,
+    ): Promise<void> {
+      const { count } = await withTenant(database, tenantId, (tx) =>
+        tx.conversation.updateMany({
+          where: { id: conversationId },
+          data: { rating: stars, ratingComment: comment, ratedAt: new Date() },
+        }),
+      );
+      if (count === 0) throw chatProblem('conversation_not_found');
+    },
+
     /** What the customer sees. Empty before the first message. */
     getChat({ tenantId, conversationId }: ChatIdentity): Promise<Chat> {
       return withTenant(database, tenantId, async (tx) => {
@@ -297,6 +311,7 @@ export function createChatService({
         return {
           status: conversation?.status ?? 'open',
           agentPaused: isPaused(conversation),
+          rating: conversation?.rating ?? null,
           messages: messages.reverse().map(toMessage),
         };
       });
