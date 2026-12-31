@@ -6,6 +6,8 @@ API for a support agent that answers customers from a business's own documents a
 
 - Frontend: https://github.com/ranastudent/ai-support-agent-frontend
 - Try it: https://ai-support-agent-web.onrender.com/shop.html
+- **Android app (APK):** https://ai-support-agent-web.onrender.com/download/ai-support-agent.apk
+- The dashboard is also a Progressive Web App (PWA): open https://ai-support-agent-web.onrender.com in Chrome and press "Install the app".
 - Live API: https://ai-support-agent-api-21ay.onrender.com/health
 
 ## How it fits together
@@ -52,6 +54,10 @@ Claude, the AI model that also helped to write this project, graded every reply 
 - A customer sends a request to the team, and the owner sees it as a ticket.
 - The same agent answers in a Telegram bot and on a Facebook Page.
 - Customers can speak, in Bengali or English: the words appear in the message box, or the recording is sent as a voice message.
+- The owner answers a customer in the same chat, and the agent is quiet meanwhile.
+- The owner gets a notification on the phone or computer when a customer needs a person.
+- The owner answers what the agent did not know, and the agent tells the next customer.
+- Customers rate a chat, and the owner reads a report of the last 30 days.
 - The owner sees every conversation, which ones wait for a person, and how much was used today.
 - One business cannot see or change another's data. The database enforces it, not only the code.
 - Startup stops with a clear message when an environment variable is missing or wrong.
