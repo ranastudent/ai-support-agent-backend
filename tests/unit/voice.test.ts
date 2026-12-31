@@ -39,6 +39,14 @@ describe('createListen', () => {
     expect(text).toHaveLength(1000);
   });
 
+  it('asks the next model when Bengali comes in Latin letters', async () => {
+    const heard = (...texts: string[]) => createListen(texts.map(says), logger)(ogg, 'bn');
+    expect(await heard('amar order', 'আমার অর্ডার')).toMatchObject({ text: 'আমার অর্ডার' });
+    // An English sentence stays when the second model agrees or hears nothing.
+    expect(await heard('My order', 'My order!')).toMatchObject({ text: 'My order' });
+    expect(await heard('My order', '')).toMatchObject({ text: 'My order' });
+  });
+
   it('does not ask another model when nothing was said', async () => {
     const listen = createListen([says(''), says('Invented')], logger);
     await expect(listen(ogg)).rejects.toMatchObject({ code: 'voice_unclear' });

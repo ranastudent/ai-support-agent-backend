@@ -65,7 +65,15 @@ export const chatSchema = z.object({ status, messages: z.array(messageSchema) })
 
 export const sentMessageSchema = z.object({ status, message: messageSchema });
 
+/** What the customer chose above the recorder. Without it, the model decides. */
+export const voiceQuerySchema = z.object({ language: z.enum(['bn', 'en']).optional() });
+
 export const transcriptSchema = z.object({ text: z.string() });
+
+export const liveVoiceSchema = z.object({
+  url: z.string().describe('A WebSocket with a key that works once'),
+  setup: z.record(z.string(), z.unknown()).describe('The first message to send'),
+});
 
 export const sentVoiceSchema = sentMessageSchema.extend({
   question: messageSchema.describe('What the customer said, as text'),

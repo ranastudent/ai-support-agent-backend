@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LiveSpeech } from '../../src/ai/live-speech.js';
 import type { Transcriber } from '../../src/ai/transcribe.js';
 import type { AnswerModel } from '../../src/ai/answers.js';
 import { AiError } from '../../src/ai/error.js';
@@ -19,7 +20,7 @@ import { createConversationService } from '../../src/chat/conversations.js';
 import { deleteOldVoice } from '../../src/chat/recordings.js';
 import { createSearch } from '../../src/chat/search.js';
 import { createChatService } from '../../src/chat/service.js';
-import { createListen } from '../../src/chat/voice.js';
+import { createListen, createOpenLive } from '../../src/chat/voice.js';
 import { createDatabase } from '../../src/db/client.js';
 import { withTenant } from '../../src/db/tenant.js';
 import { createLogger } from '../../src/lib/logger.js';
@@ -37,8 +38,15 @@ const search = createSearch(database, embeddings);
 const logger = createLogger({ level: 'silent' });
 const agent = createAgent(search, [{ name: 'fake', ask }], logger);
 const transcribe = vi.fn<Transcriber['transcribe']>();
+const openLive = vi.fn<LiveSpeech>();
 const listen = createListen([{ name: 'fake', transcribe }], logger);
-const chatService = createChatService({ database, agent, listen, dailyAnswerLimit: 1000 });
+const chatService = createChatService({
+  database,
+  agent,
+  listen,
+  openLive: createOpenLive(openLive, logger),
+  dailyAnswerLimit: 1000,
+});
 const conversations = createConversationService(database);
 const widgets = createWidgetService(database);
 
@@ -354,11 +362,27 @@ describe('voice', () => {
     (await post(token, 'voice-messages', webm(words))).body as SentVoice;
 
   it('turns speech into text and saves nothing', async () => {
-    const reply = await post(await startChat(), 'transcript', webm('জুতা ফেরত দেওয়া যায়?'));
+    const token = await startChat();
+    const words = webm('জুতা ফেরত দেওয়া যায়?');
+    const reply = await post(token, 'transcript?language=bn', words);
+    expect(transcribe.mock.lastCall?.[1]).toBe('bn');
+    expect((await post(token, 'transcript?language=xx', words)).status).toBe(400);
     expect(reply.status).toBe(200);
     expect(reply.body).toEqual({ text: 'জুতা ফেরত দেওয়া যায়?' });
     expect(await owner.conversation.count()).toBe(0);
     expect(await owner.voiceRecording.count()).toBe(0);
+  });
+
+  it('opens a live session for the chosen language, and says when that fails', async () => {
+    const token = await startChat();
+    const session = { url: 'wss://ai.example.com?access_token=once', setup: { model: 'live' } };
+    openLive.mockResolvedValueOnce(session);
+    const reply = await post(token, 'live-voice?language=en', Buffer.alloc(0));
+    expect([reply.status, reply.body]).toEqual([201, session]);
+    expect(openLive.mock.lastCall?.[0]).toBe('en');
+    openLive.mockRejectedValueOnce(new AiError('limit', true));
+    expect((await post(token, 'live-voice', Buffer.alloc(0))).status).toBe(503);
+    expect((await post('wrong', 'live-voice', Buffer.alloc(0))).status).toBe(401);
   });
 
   it('saves a recording with its text and answers it', async () => {
