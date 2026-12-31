@@ -16,7 +16,7 @@ export function createBusinessRouter({ service, accessTokens }: BusinessDependen
   const exports = createRateLimiter({ limit: 5, windowMs: 60 * 60_000 });
   /** Stops someone at an open computer from guessing the password. */
   const deletions = createRateLimiter({ limit: 10, windowMs: 15 * 60_000 });
-  router.use('/business', requireLogin(accessTokens), (_req, res, next) => {
+  router.use('/business', requireLogin(accessTokens, 'owner'), (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });

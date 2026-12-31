@@ -8,7 +8,11 @@ import { createRateLimiter } from '../../src/http/rate-limit.js';
 import { createLogger } from '../../src/lib/logger.js';
 import { accessTokens, buildApp } from '../build-app.js';
 
-const identity = { userId: crypto.randomUUID(), tenantId: crypto.randomUUID() };
+const identity = {
+  userId: crypto.randomUUID(),
+  tenantId: crypto.randomUUID(),
+  role: 'owner' as const,
+};
 
 afterEach(() => vi.useRealTimers());
 

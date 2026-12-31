@@ -60,6 +60,7 @@ Claude, the AI model that also helped to write this project, graded every reply 
 - Customers rate a chat, and the owner reads a report of the last 30 days.
 - Customers order products in the chat and pay in cash on delivery. The owner confirms, sends and tracks the order.
 - Orders and products come in and go out as CSV files, with English or Bengali column names. The owner sees what would change before anything is saved.
+- The owner invites a team with a link. A manager runs the shop, and support staff see only conversations, tickets and orders.
 - Customers send a picture and ask about it.
 - The owner downloads all data of the business, or deletes it for good. A customer deletes the own chat.
 - The owner sees every conversation, which ones wait for a person, and how much was used today.
@@ -99,6 +100,8 @@ You need Node.js 24 and a free [Neon](https://neon.com) project. Docker is not n
 ## How accounts are protected
 
 - **Tenant isolation:** every table has a row-level security policy. The API logs in to Postgres as `app_user`, which cannot bypass the policies, and names the tenant at the start of each transaction. Without a tenant, every table looks empty. A test fails if a new table has no policy.
+- **Roles:** every route names the lowest role that may use it, and a test checks all of them for each role. The role is in the access token. When the owner changes or removes a member, older tokens of that member stop working at once.
+- **Invitations:** a link with a random token that works once, for 7 days. Only its hash is stored. The app sends no email, so the owner gives the link to the person.
 - **Passwords:** hashed with scrypt and a random salt.
 - **Login:** a 15-minute access token, plus a refresh token in a cookie that scripts cannot read. The refresh token changes on every use. Using an old one again ends the session.
 - **Google:** the browser sends the ID token from Google's button, and the API checks its signature, audience, issuer, expiry and that Google verified the email. Accounts are matched by Google's account id, never by email. A password account is connected to Google only by its logged-in owner, and only when both emails are the same.

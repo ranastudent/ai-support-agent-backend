@@ -23,7 +23,7 @@ export function createTeachingRouter({ service, accessTokens, wakeRunner }: Teac
     next();
   };
 
-  router.use('/teaching', requireLogin(accessTokens), (_req, res, next) => {
+  router.use('/teaching', requireLogin(accessTokens, 'manager'), (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });

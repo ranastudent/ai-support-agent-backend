@@ -7,7 +7,7 @@ export type UsageDependencies = { service: UsageService; accessTokens: AccessTok
 
 export function createUsageRouter({ service, accessTokens }: UsageDependencies) {
   const router = Router();
-  router.get('/usage', requireLogin(accessTokens), async (_req, res) => {
+  router.get('/usage', requireLogin(accessTokens, 'manager'), async (_req, res) => {
     res.set('Cache-Control', 'no-store').json(await service.get(getIdentity(res).tenantId));
   });
   return router;

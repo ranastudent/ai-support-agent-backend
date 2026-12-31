@@ -13,7 +13,7 @@ export type NotificationDependencies = {
 /** Lets each browser of an owner turn its notifications on and off. */
 export function createNotificationRouter({ service, accessTokens }: NotificationDependencies) {
   const router = Router();
-  router.use('/notifications', requireLogin(accessTokens), (_req, res, next) => {
+  router.use('/notifications', requireLogin(accessTokens, 'staff'), (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });

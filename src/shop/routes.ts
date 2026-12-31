@@ -12,7 +12,7 @@ export type ShopDependencies = { service: ShopService; accessTokens: AccessToken
 /** What the owner manages. A customer orders in the chat. */
 export function createShopRouter({ service, accessTokens }: ShopDependencies) {
   const router = Router();
-  router.use('/shop', requireLogin(accessTokens), (_req, res, next) => {
+  router.use('/shop', requireLogin(accessTokens, 'manager'), (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });

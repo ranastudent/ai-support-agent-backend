@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getIdentity, requireLogin } from '../auth/require-login.js';
+import { getIdentity, requireLogin, requireRole } from '../auth/require-login.js';
 import type { AccessTokens } from '../auth/tokens.js';
 import { parseBody, readUuid } from '../http/errors.js';
 import type { ConversationService } from './conversations.js';
@@ -12,7 +12,7 @@ export type ConversationDependencies = { service: ConversationService; accessTok
 /** What the owner sees in the dashboard. */
 export function createConversationRouter({ service, accessTokens }: ConversationDependencies) {
   const router = Router();
-  router.use('/conversations', requireLogin(accessTokens), (_req, res, next) => {
+  router.use('/conversations', requireLogin(accessTokens, 'staff'), (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });
@@ -50,7 +50,7 @@ export function createConversationRouter({ service, accessTokens }: Conversation
     res.status(204).end();
   });
 
-  router.delete('/conversations/:id', async (req, res) => {
+  router.delete('/conversations/:id', requireRole('manager'), async (req, res) => {
     await service.remove(getIdentity(res).tenantId, readId(req.params.id));
     res.status(204).end();
   });

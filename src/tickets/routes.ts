@@ -9,7 +9,7 @@ export type TicketDependencies = { service: TicketService; accessTokens: AccessT
 
 export function createTicketRouter({ service, accessTokens }: TicketDependencies) {
   const router = Router();
-  router.use('/tickets', requireLogin(accessTokens), (_req, res, next) => {
+  router.use('/tickets', requireLogin(accessTokens, 'staff'), (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });
