@@ -39,6 +39,12 @@ import { documentListSchema, documentSchema } from '../documents/schemas.js';
 import { errorSchema } from '../http/errors.js';
 import { healthSchema, statusSchema } from '../http/status.js';
 import { orderListSchema } from '../orders/schemas.js';
+import {
+  taughtAnswerSchema,
+  teachingSchema,
+  teachQuestionSchema,
+  teachSchema,
+} from '../teaching/schemas.js';
 import { changeTicketSchema, ticketListSchema } from '../tickets/schemas.js';
 import { usageSchema } from '../usage/schemas.js';
 import { changeWidgetSchema, widgetSettingsSchema } from '../widget/schemas.js';
@@ -421,6 +427,75 @@ export const openApiDocument = {
         responses: {
           201: json(orderListSchema, 'All orders'),
           401: error('Not logged in'),
+        },
+      },
+    },
+    '/api/v1/teaching': {
+      get: {
+        operationId: 'getTeaching',
+        summary: 'What the agent could not answer, and what the owner taught it',
+        security: accessToken,
+        responses: {
+          200: json(teachingSchema, 'At most 50 questions, and all answers'),
+          401: error('Not logged in'),
+        },
+      },
+    },
+    '/api/v1/teaching/answers': {
+      post: {
+        operationId: 'teachAnswer',
+        summary: 'Teach the agent an answer',
+        security: accessToken,
+        requestBody: input(teachQuestionSchema),
+        responses: {
+          201: json(taughtAnswerSchema, 'Saved. The agent can use it when its status is `ready`.'),
+          400: error('A field is missing or wrong'),
+          401: error('Not logged in'),
+          409: error('`already_taught`, `answer_limit`'),
+          429: error('Too many answers in one hour'),
+          503: error('`documents_unavailable`'),
+        },
+      },
+    },
+    '/api/v1/teaching/answers/{id}': {
+      put: {
+        operationId: 'changeAnswer',
+        summary: 'Change an answer. It gets a new id.',
+        security: accessToken,
+        parameters: [pathId],
+        requestBody: input(teachSchema),
+        responses: {
+          200: json(taughtAnswerSchema, 'The new answer'),
+          400: error('A field is missing or wrong'),
+          401: error('Not logged in'),
+          404: error('`answer_not_found`'),
+          409: error('`already_taught`'),
+          429: error('Too many answers in one hour'),
+          503: error('`documents_unavailable`'),
+        },
+      },
+      delete: {
+        operationId: 'deleteAnswer',
+        summary: 'Delete an answer',
+        security: accessToken,
+        parameters: [pathId],
+        responses: {
+          204: { description: 'Deleted' },
+          401: error('Not logged in'),
+          404: error('`answer_not_found`'),
+        },
+      },
+    },
+    '/api/v1/teaching/questions/{id}': {
+      delete: {
+        operationId: 'dismissQuestion',
+        summary: 'Take an unanswered question off the list',
+        security: accessToken,
+        parameters: [pathId],
+        responses: {
+          204: { description: 'Off the list, with equal questions of other customers' },
+          401: error('Not logged in'),
+          404: error('`question_not_found`'),
         },
       },
     },
