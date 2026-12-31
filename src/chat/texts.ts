@@ -14,11 +14,15 @@ const TEXTS = {
       'I am not sure about this. Leave your email or phone number below, and the team will get back to you.',
     order_form:
       'I can look that up. Enter the order number, and the email or phone number you ordered with.',
+    purchase_form: 'Check your order below. You pay in cash when it arrives.',
     ticket_form:
       'I can pass this to the team. Check the message below, and add your email or phone number.',
     ticket_saved: (reference: string) =>
       `Thank you. Your request is with the team. Its number is ${reference}.`,
     order: (number: string) => `Order ${number}`,
+    purchase: (items: string) => `I order ${items}.`,
+    purchase_saved: (number: string, items: string, total: number) =>
+      `Thank you! Your order is with the shop. Its number is ${number}: ${items}. You pay ${total} taka in cash, with the delivery. The shop will call you.`,
   },
   bn: {
     asked_for_human: 'অবশ্যই। নিচে আপনার ইমেইল বা ফোন নম্বর দিন, টিম আপনার সঙ্গে যোগাযোগ করবে।',
@@ -29,10 +33,14 @@ const TEXTS = {
     unknown: 'এ বিষয়ে আমি নিশ্চিত নই। নিচে আপনার ইমেইল বা ফোন নম্বর দিন, টিম আপনাকে জানাবে।',
     order_form:
       'আমি দেখে দিচ্ছি। অর্ডার নম্বর, আর যে ইমেইল বা ফোন নম্বর দিয়ে অর্ডার করেছিলেন সেটা লিখুন।',
+    purchase_form: 'নিচে অর্ডারটা দেখে নিন। পণ্য হাতে পেয়ে নগদ টাকা দেবেন।',
     ticket_form: 'আমি এটা টিমের কাছে পাঠাতে পারি। নিচের লেখাটা দেখে আপনার ইমেইল বা ফোন নম্বর দিন।',
     ticket_saved: (reference: string) =>
       `ধন্যবাদ। আপনার অনুরোধ টিমের কাছে পৌঁছেছে। এর নম্বর ${reference}।`,
     order: (number: string) => `অর্ডার ${number}`,
+    purchase: (items: string) => `আমি অর্ডার করছি: ${items}।`,
+    purchase_saved: (number: string, items: string, total: number) =>
+      `ধন্যবাদ! আপনার অর্ডার দোকানে পৌঁছেছে। নম্বর ${number}: ${items}। ডেলিভারিসহ ${total} টাকা নগদ দেবেন। দোকান থেকে আপনাকে ফোন করা হবে।`,
   },
 } as const;
 

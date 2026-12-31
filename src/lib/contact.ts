@@ -20,10 +20,10 @@ export function readContact(text: string): Contact | null {
 /** A phone number is compared by its last ten digits, because 01712… and +880 1712… are the same. */
 const PHONE_DIGITS = 10;
 
-export function isSameContact(typed: string, email: string, phone: string): boolean {
+export function isSameContact(typed: string, email: string | null, phone: string): boolean {
   const contact = readContact(typed);
   if (!contact) return false;
-  if (contact.type === 'email') return contact.value === email.toLowerCase();
+  if (contact.type === 'email') return contact.value === email?.toLowerCase();
   const known = phone.replace(/\D/g, '');
   return (
     contact.value.length >= PHONE_DIGITS &&

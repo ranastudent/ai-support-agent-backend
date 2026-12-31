@@ -3,12 +3,14 @@ import type { Language } from '../lib/language.js';
 
 const STATUS_TEXTS = {
   en: {
+    new: 'received, and the shop will confirm it',
     processing: 'being prepared',
     shipped: 'on the way',
     delivered: 'delivered',
     cancelled: 'cancelled',
   },
   bn: {
+    new: 'পাওয়া গেছে, দোকান নিশ্চিত করবে',
     processing: 'প্রস্তুত হচ্ছে',
     shipped: 'পথে আছে',
     delivered: 'পৌঁছে গেছে',

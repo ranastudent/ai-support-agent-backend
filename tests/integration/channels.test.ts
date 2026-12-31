@@ -82,6 +82,8 @@ beforeEach(async () => {
     secrets: channelSecrets,
     logger,
     sendRetryMs: 1,
+    orderLink: ({ conversationId }) =>
+      Promise.resolve(`https://site.test/order.html#${conversationId}`),
   });
   app = buildApp({
     channels: { service, secrets: channelSecrets, wake: runner.wake },
@@ -192,6 +194,20 @@ describe('connecting a bot', () => {
 });
 
 describe('a Telegram chat', () => {
+  it('sends a link to the page where the customer fills in an order', async () => {
+    const { id } = await connectBot();
+    await start(id);
+    await owner.product.create({ data: { tenantId: a, name: 'Green tea', priceTaka: 350 } });
+    const deliveryAreas = [{ name: 'Dhaka', priceTaka: 60 }];
+    await owner.shopSettings.create({ data: { tenantId: a, takesOrders: true, deliveryAreas } });
+
+    const reply = await say(id, 'I want to buy green tea');
+    const { id: conversation } = await owner.conversation.findFirstOrThrow();
+    expect(reply).toContain(`https://site.test/order.html#${conversation}`);
+    expect(reply).not.toContain('productId');
+    await owner.shopSettings.deleteMany();
+  });
+
   it('refuses a forged webhook', async () => {
     const { id } = await connectBot();
     const other = channelSecrets.webhookSecret(crypto.randomUUID());

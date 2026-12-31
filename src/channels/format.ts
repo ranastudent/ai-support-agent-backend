@@ -7,7 +7,8 @@ import { readContact, toLatinDigits } from '../lib/contact.js';
  */
 export function formatReply({ text, form, sources }: MessageInfo, maxLength: number): string {
   const parts = [text];
-  if (form?.value) parts.push(form.type === 'ticket' ? `“${form.value}”` : form.value);
+  if (form?.value && form.type !== 'purchase')
+    parts.push(form.type === 'ticket' ? `“${form.value}”` : form.value);
   for (const { document, page, quote } of sources) {
     parts.push(`“${quote}”\n${page === null ? document : `${document}, page ${page}`}`);
   }
@@ -36,6 +37,8 @@ export function readFormAnswer(
   typed: string,
   question: string,
 ): FormAnswer | null {
+  // This one is filled in on a page.
+  if (form.type === 'purchase') return null;
   const text = toLatinDigits(typed.normalize('NFKC'));
   const email = EMAIL.exec(text)?.[0].replace(/[.!?।]+$/, '');
   // An order number is not a part of the phone number after it.

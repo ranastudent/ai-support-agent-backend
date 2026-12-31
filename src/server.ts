@@ -27,6 +27,7 @@ import { createPush } from './notifications/push.js';
 import { createNotificationService } from './notifications/service.js';
 import { createOrderService } from './orders/service.js';
 import { createReportService } from './reports/service.js';
+import { createShopService } from './shop/service.js';
 import { createTeachingService } from './teaching/service.js';
 import { createTicketService } from './tickets/service.js';
 import { createUsageService } from './usage/service.js';
@@ -69,6 +70,7 @@ const chat = createChatService({
   openLive: ai?.live && createOpenLive(ai.live, logger),
   dailyAnswerLimit: env.DAILY_ANSWER_LIMIT,
   notify: notifications.notify,
+  deliver: (...message) => channels.deliver(...message),
 });
 
 const channelSecrets = createChannelSecrets(env.JWT_SECRET);
@@ -80,7 +82,11 @@ const channels = createChannelService({
   publicUrl,
   logger,
 });
+const chatTokens = createChatTokens(env.JWT_SECRET);
 const channelRunner = createChannelRunner({
+  // After the #, so that no server log ever holds the key of the chat.
+  orderLink: async (identity) =>
+    `${env.CORS_ORIGINS[0] ?? ''}/order.html#${await chatTokens.sign(identity)}`,
   database,
   chat,
   channels,
@@ -110,12 +116,13 @@ const app = createApp({
   widgets: createWidgetService(database),
   chat: {
     service: chat,
-    tokens: createChatTokens(env.JWT_SECRET),
+    tokens: chatTokens,
   },
   conversations: createConversationService(database, (...message) => channels.deliver(...message)),
   notifications,
   orders: createOrderService(database),
   reports: createReportService(database),
+  shop: createShopService(database),
   teaching: createTeachingService(database),
   tickets: createTicketService(database),
   usage: createUsageService(database),
