@@ -1,6 +1,6 @@
 import type { Logger } from 'pino';
 import { AiError } from '../ai/error.js';
-import type { Picture, PictureReader } from '../ai/look.js';
+import type { Picture, PictureReader, Scene } from '../ai/look.js';
 import type { Database } from '../db/client.js';
 import type { TenantTransaction } from '../db/tenant.js';
 import type { Language } from '../lib/language.js';
@@ -11,17 +11,17 @@ export const MAX_PICTURE_BYTES = 1_500_000;
 const MAX_DESCRIPTION_LENGTH = 600;
 
 /** Turns a picture into words, or tells the customer why that is not possible. */
-export type Look = (bytes: Buffer, language: Language) => Promise<Picture & { text: string }>;
+export type Look = (bytes: Buffer, scene: Scene) => Promise<Picture & { text: string }>;
 
 export function createLook(readers: PictureReader[], logger: Logger): Look {
-  return async (bytes, language) => {
+  return async (bytes, scene) => {
     const mimeType = readPictureType(bytes);
     if (!mimeType) throw chatProblem('picture_wrong_type');
     const picture = { bytes, mimeType };
     for (const { name, describe } of readers) {
       const startedAt = Date.now();
       try {
-        const seen = await describe(picture, language, new AbortController().signal);
+        const seen = await describe(picture, scene, new AbortController().signal);
         logger.info(
           { model: name, bytes: bytes.length, durationMs: Date.now() - startedAt },
           'Picture described',
