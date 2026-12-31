@@ -139,10 +139,12 @@ Documents and messages reach the model as data, and the rules tell it to ignore 
 
 **Voice:** a recording is WebM, MP4, Ogg or WAV and at most 1 MB. The type is read from its first bytes.
 
-1. `gemini-3.5-transcribe` writes down what was said. When it fails or its free limit is used up, `gemini-3.5-flash-lite` does it.
+1. `gemini-transcribe-1` writes down what was said. The customer chooses Bengali or English. When it fails, its free limit is used up, or it writes Bengali in Latin letters, `gemini-3.5-flash-lite` does it.
 2. `POST /chat/transcript` returns the text for the message box and saves nothing.
 3. `POST /chat/voice-messages` saves the recording with its text. The agent answers the text, so every check above applies.
 4. Only the customer of that chat and the business can play a recording. It is deleted after 30 days; the text stays.
+
+**Live words:** `POST /chat/live-voice` gives the browser a key for one session with `gemini-transcribe-live-1`. The browser sends its sound straight to Google, and the words appear while the customer speaks. The key is locked to this model, must be used within a minute and ends after two. The secret API key never leaves the server. When this fails, the recording is turned into text as above.
 
 **Telegram and Messenger:** the owner enters the token of a bot, or the access token of a Facebook Page with the secret of the Meta app. The keys are encrypted with AES-256-GCM before they are saved, and no response contains them.
 
