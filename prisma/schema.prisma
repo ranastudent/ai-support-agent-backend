@@ -71,6 +71,8 @@ enum DocumentType {
   text
   markdown
   csv
+  /// Written by the owner. The filename is the question, and there is no file.
+  answer
 
   @@map("document_type")
 }
@@ -294,6 +296,8 @@ model Message {
   /// The rest is set only for the agent.
   outcome        Outcome?
   handoverReason HandoverReason? @map("handover_reason")
+  /// The owner has taught the answer, or does not want to.
+  reviewedAt     DateTime?       @map("reviewed_at") @db.Timestamptz(3)
   model          String?
   inputTokens    Int?            @map("input_tokens")
   outputTokens   Int?            @map("output_tokens")

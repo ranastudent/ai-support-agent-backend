@@ -1,4 +1,4 @@
-import type { DocumentType } from '../generated/prisma/client.js';
+import type { FileType } from './file.js';
 import { readCsv } from './csv.js';
 import { createPassages, type Page, type Passage } from './passages.js';
 import { readPdf } from './pdf.js';
@@ -10,7 +10,7 @@ const MAX_TEXT_BYTES = 2 * 1024 * 1024;
 export type Extracted = { pageCount: number | null; passages: Passage[] };
 
 /** Reads an uploaded file. Throws an `HttpError` that tells the owner what is wrong. */
-export async function extractPassages(type: DocumentType, bytes: Uint8Array): Promise<Extracted> {
+export async function extractPassages(type: FileType, bytes: Uint8Array): Promise<Extracted> {
   if (bytes.length === 0) throw problem('empty_file');
   if (type === 'pdf') {
     const pages = await readPdfFile(bytes);
