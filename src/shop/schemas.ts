@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { readContact, toLatinDigits } from '../lib/contact.js';
 
 const oneLine = (max: number, empty: string) =>
   z
@@ -63,7 +64,12 @@ export const purchaseSchema = z.object({
     .max(30),
   area: z.string({ error: 'Choose where you live.' }).min(1, 'Choose where you live.'),
   name: oneLine(100, 'Write your name.'),
-  phone: oneLine(30, 'Write your phone number.'),
+  phone: oneLine(30, 'Write your phone number.')
+    .refine((text) => {
+      const contact = readContact(text);
+      return contact?.type === 'phone' && contact.value.length >= 10;
+    }, 'Write your full phone number.')
+    .transform(toLatinDigits),
   address: oneLine(300, 'Write your address.').refine(
     (text) => text.length >= 8,
     'Write your full address.',

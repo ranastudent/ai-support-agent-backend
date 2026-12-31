@@ -1,7 +1,5 @@
 import type { TenantTransaction } from '../db/tenant.js';
 import type { Order } from '../generated/prisma/client.js';
-import { HttpError } from '../http/errors.js';
-import { readContact, toLatinDigits } from '../lib/contact.js';
 import { shopProblem } from './problems.js';
 import type { Purchase, Shop } from './schemas.js';
 import { readShop } from './service.js';
@@ -38,11 +36,6 @@ export async function placeOrder(
   tenantId: string,
   purchase: Purchase,
 ): Promise<Order> {
-  const phone = readContact(purchase.phone);
-  if (phone?.type !== 'phone' || phone.value.length < 10) {
-    const fields = { phone: 'Write your full phone number.' };
-    throw new HttpError(400, 'invalid_input', fields.phone, { fields });
-  }
   const shop = await readShop(tx);
   if (!canOrder(shop)) throw shopProblem('orders_closed');
 
@@ -74,7 +67,7 @@ export async function placeOrder(
       tenantId,
       number: `W-${nextOrder - 1}`,
       customerName: purchase.name,
-      phone: toLatinDigits(purchase.phone),
+      phone: purchase.phone,
       address: `${purchase.address} (${area.name})`,
       status: 'new',
       items: lines.map(({ name, quantity }) => `${quantity} x ${name}`).join(', '),
