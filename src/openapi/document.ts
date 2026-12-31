@@ -7,6 +7,7 @@ import {
   sessionSchema,
   signupSchema,
 } from '../auth/schemas.js';
+import { deleteBusinessSchema } from '../business/schemas.js';
 import {
   channelListSchema,
   channelSchema,
@@ -309,6 +310,35 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/v1/business': {
+      delete: {
+        operationId: 'deleteBusiness',
+        summary: 'Delete the account and everything that belongs to the business, for good',
+        security: accessToken,
+        requestBody: input(deleteBusinessSchema),
+        responses: {
+          204: { description: 'Deleted' },
+          400: error('The name of the business or the password is wrong'),
+          401: error('Not logged in'),
+          429: error('Too many attempts'),
+        },
+      },
+    },
+    '/api/v1/business/export': {
+      get: {
+        operationId: 'exportBusiness',
+        summary: 'Everything the app knows about the business, as a JSON file',
+        security: accessToken,
+        responses: {
+          200: {
+            description: 'The file. It has no passwords, keys, recordings or pictures.',
+            content: { 'application/json': { schema: { type: 'object' } } },
+          },
+          401: error('Not logged in'),
+          429: error('Too many attempts'),
+        },
+      },
+    },
     '/api/v1/conversations': {
       get: {
         operationId: 'listConversations',
@@ -350,6 +380,17 @@ export const openApiDocument = {
         responses: {
           204: { description: 'Changed' },
           400: error('A field is wrong'),
+          401: error('Not logged in'),
+          404: error('`conversation_not_found`'),
+        },
+      },
+      delete: {
+        operationId: 'deleteConversation',
+        summary: 'Delete a conversation with its messages, files and tickets. Orders stay.',
+        security: accessToken,
+        parameters: [pathId],
+        responses: {
+          204: { description: 'Deleted' },
           401: error('Not logged in'),
           404: error('`conversation_not_found`'),
         },
@@ -729,6 +770,16 @@ export const openApiDocument = {
           409: error('`still_answering`'),
           429: error('Too many messages'),
           503: error('`chat_unavailable`'),
+        },
+      },
+      delete: {
+        operationId: 'deleteChat',
+        summary: 'Delete everything that the customer wrote in this chat. Orders stay.',
+        security: chatToken,
+        responses: {
+          204: { description: 'Deleted' },
+          401: error('`chat_expired`'),
+          429: error('Too many messages'),
         },
       },
     },

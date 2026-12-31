@@ -109,6 +109,12 @@ export function createChatRouter(deps: ChatDependencies) {
     res.json(await service.getChat(getChat(res)));
   });
 
+  router.delete('/chat/messages', requireChat, async (req, res) => {
+    enforceMessageLimits(req);
+    await service.forget(getChat(res));
+    res.status(204).end();
+  });
+
   router.post('/chat/messages', requireChat, async (req, res) => {
     const { text } = parseBody(sendMessageSchema, req.body);
     enforceMessageLimits(req);

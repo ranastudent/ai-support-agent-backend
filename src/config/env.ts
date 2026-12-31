@@ -41,6 +41,8 @@ const variables = z.object({
     .pipe(z.array(z.string().regex(/^[\w.-]+$/, 'must be names with commas between them'))),
   /** For all businesses together. The free AI plan allows about 500 requests a day per model. */
   DAILY_ANSWER_LIMIT: z.coerce.number().int().min(0).default(400),
+  /** Server errors go as notifications to the devices of this account. */
+  ALERT_EMAIL: optionalText,
   /** Without it, login with Google is turned off. */
   GOOGLE_CLIENT_ID: optionalText,
   /** A header with the visitor's address that the host always sets itself. */
