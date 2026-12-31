@@ -19,6 +19,7 @@ import {
   chatStartedSchema,
   sentVoiceSchema,
   transcriptSchema,
+  liveVoiceSchema,
   conversationDetailSchema,
   conversationListSchema,
   checkOrderFormSchema,
@@ -62,6 +63,11 @@ const recording = {
   required: true,
   description: 'WebM, MP4, Ogg or WAV, up to 1 MB',
   content: { 'application/octet-stream': binary },
+};
+const spokenLanguage = {
+  name: 'language',
+  in: 'query',
+  schema: { type: 'string', enum: ['bn', 'en'] },
 };
 const audio = { description: 'The recording', content: { 'audio/*': binary } };
 const refreshCookie = [{ refreshCookie: [] }];
@@ -477,11 +483,26 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/v1/chat/live-voice': {
+      post: {
+        operationId: 'openLiveVoice',
+        summary: 'Open a session in which words appear while the customer speaks',
+        security: chatToken,
+        parameters: [spokenLanguage],
+        responses: {
+          201: json(liveVoiceSchema, 'What the browser needs to connect to the AI service'),
+          401: error('`chat_expired`'),
+          429: error('Too many attempts'),
+          503: error('`voice_unavailable`'),
+        },
+      },
+    },
     '/api/v1/chat/transcript': {
       post: {
         operationId: 'transcribe',
         summary: 'Turn a recording into text for the message box. Nothing is saved.',
         security: chatToken,
+        parameters: [spokenLanguage],
         requestBody: recording,
         responses: { 200: json(transcriptSchema, 'What was said'), ...voiceErrors },
       },
@@ -491,6 +512,7 @@ export const openApiDocument = {
         operationId: 'sendVoice',
         summary: 'Send a recording as a message and wait for the answer',
         security: chatToken,
+        parameters: [spokenLanguage],
         requestBody: recording,
         responses: {
           201: json(sentVoiceSchema, 'The text of the recording, and the answer'),

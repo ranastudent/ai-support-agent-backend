@@ -12,6 +12,7 @@ import {
   sendMessageSchema,
   startChatSchema,
   ticketFormSchema,
+  voiceQuerySchema,
 } from './schemas.js';
 import type { ChatService } from './service.js';
 import { readMessageId, sendRecording } from './voice-replies.js';
@@ -43,6 +44,9 @@ export function createChatRouter(deps: ChatDependencies) {
   const messagesPerConnection = createRateLimiter({ limit: 100, windowMs: WINDOW_MS });
 
   const voicePerTenant = createRateLimiter({ limit: 100, windowMs: 24 * 60 * 60_000 });
+  const livePerVisitor = createRateLimiter({ limit: 20, windowMs: WINDOW_MS });
+  const livePerConnection = createRateLimiter({ limit: 100, windowMs: WINDOW_MS });
+  const livePerTenant = createRateLimiter({ limit: 200, windowMs: 24 * 60 * 60_000 });
   let recordings = 0;
 
   router.use('/chat', (_req, res, next) => {
@@ -118,13 +122,25 @@ export function createChatRouter(deps: ChatDependencies) {
     }
   };
 
+  router.post('/chat/live-voice', requireChat, async (req, res) => {
+    const { language } = parseBody(voiceQuerySchema, req.query);
+    const { connection, visitor } = addresses(req);
+    enforceLimit(livePerConnection, connection);
+    enforceLimit(livePerVisitor, visitor);
+    enforceLimit(livePerTenant, getChat(res).tenantId);
+    res.status(201).json(await service.openLiveVoice(language));
+  });
+
   router.post('/chat/transcript', requireChat, async (req, res) => {
-    res.json({ text: await withRecording(req, res, (bytes) => service.transcribe(bytes)) });
+    const { language } = parseBody(voiceQuerySchema, req.query);
+    const text = await withRecording(req, res, (bytes) => service.transcribe(bytes, language));
+    res.json({ text });
   });
 
   router.post('/chat/voice-messages', requireChat, async (req, res) => {
+    const { language } = parseBody(voiceQuerySchema, req.query);
     const reply = await withRecording(req, res, (bytes) =>
-      service.sendVoice(getChat(res), 'web', bytes),
+      service.sendVoice(getChat(res), 'web', bytes, language),
     );
     res.status(201).json(reply);
   });

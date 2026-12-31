@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Turn } from '../../src/ai/answers.js';
 import { createGeminiAnswers } from '../../src/ai/gemini-answers.js';
 import { createGeminiEmbeddings } from '../../src/ai/gemini-embeddings.js';
+import { createGeminiLive } from '../../src/ai/gemini-live.js';
 import { createGeminiListener, createGeminiTranscriber } from '../../src/ai/gemini-transcribe.js';
 import { createAiProvider } from '../../src/ai/provider.js';
 
@@ -143,17 +144,18 @@ describe('Gemini transcripts', () => {
         },
       ],
     });
-    const text = await createGeminiTranscriber('key').transcribe(recording, signal);
+    const text = await createGeminiTranscriber('key').transcribe(recording, 'bn', signal);
     expect(text).toBe('জুতা return?');
     expect(sent()).toMatchObject({
       store: false,
       input: [{ type: 'audio', data: 'c291bmQ=', mime_type: 'audio/webm' }],
+      generation_config: { transcription_config: { language_codes: ['bn-BD'] } },
     });
   });
 
   it('refuses an answer without steps', async () => {
     answer({ hello: 1 });
-    const pending = createGeminiTranscriber('key').transcribe(recording, signal);
+    const pending = createGeminiTranscriber('key').transcribe(recording, 'bn', signal);
     await expect(pending).rejects.toMatchObject({ temporary: false });
   });
 
@@ -161,11 +163,29 @@ describe('Gemini transcripts', () => {
     const say = (text: string) => answer({ candidates: [{ content: { parts: [{ text }] } }] });
     const listener = createGeminiListener('key');
     say('{"text":" Hello "}');
-    expect(await listener.transcribe(recording, signal)).toBe('Hello');
+    expect(await listener.transcribe(recording, 'bn', signal)).toBe('Hello');
     say('Hello');
-    await expect(listener.transcribe(recording, signal)).rejects.toMatchObject({
+    await expect(listener.transcribe(recording, 'bn', signal)).rejects.toMatchObject({
       temporary: false,
     });
+  });
+});
+
+describe('Gemini live speech', () => {
+  it('gives the browser a short key for this model only, never the API key', async () => {
+    answer({ name: 'auth_tokens/abc' });
+    const before = Date.now();
+    const { url, setup } = await createGeminiLive('secret')('bn', signal);
+    expect(url).toMatch(/^wss:.*Constrained\?access_token=auth_tokens%2Fabc$/);
+    expect(JSON.stringify({ url, setup })).not.toContain('secret');
+    const [address, init] = fetchMock.mock.calls[0] ?? [];
+    expect(address).toMatch(/\/v1beta\/auth_tokens$/);
+    const body = JSON.parse(init?.body as string) as { expireTime: string };
+    expect(body).toMatchObject({
+      uses: 1,
+      bidiGenerateContentSetup: { inputAudioTranscription: { languageCodes: ['bn-BD'] } },
+    });
+    expect(Date.parse(body.expireTime) - before).toBeLessThan(130_000);
   });
 });
 

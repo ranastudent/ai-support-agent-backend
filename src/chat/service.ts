@@ -4,6 +4,7 @@ import type { Channel, ConversationStatus, Prisma } from '../generated/prisma/cl
 import { createRateLimiter, enforceLimit } from '../http/rate-limit.js';
 import { isSameContact } from '../lib/contact.js';
 import { today } from '../lib/dates.js';
+import type { LiveSession } from '../ai/live-speech.js';
 import type { Recording } from '../ai/transcribe.js';
 import { languageOf, type Language } from '../lib/language.js';
 import { describeOrder, toOrderNumber, writeOrderReply } from '../orders/describe.js';
@@ -15,7 +16,7 @@ import { chatProblem } from './problems.js';
 import type { Chat, MessageInfo, SentMessage, SentVoice } from './schemas.js';
 import { getTexts } from './texts.js';
 import type { ChatIdentity } from './tokens.js';
-import type { Listen } from './voice.js';
+import type { Listen, OpenLive } from './voice.js';
 
 /** Enough to follow a conversation, and a limit to what each answer costs. */
 const HISTORY_LENGTH = 8;
@@ -27,12 +28,19 @@ type Options = {
   agent: Agent | null;
   /** Null when no AI provider is set up. */
   listen: Listen | null;
+  openLive?: OpenLive | null;
   /** Answers per day for all businesses together. */
   dailyAnswerLimit: number;
 };
 
 /** What a customer does in a chat, on any channel. */
-export function createChatService({ database, agent, listen, dailyAnswerLimit }: Options) {
+export function createChatService({
+  database,
+  agent,
+  listen,
+  openLive,
+  dailyAnswerLimit,
+}: Options) {
   /** Conversations that wait for an answer. One server instance runs at a time. */
   const answering = new Set<string>();
   /** Stops someone from trying many contacts for one order, also from many addresses. */
@@ -154,17 +162,28 @@ export function createChatService({ database, agent, listen, dailyAnswerLimit }:
       return { status, message };
     },
 
+    /** Lets the browser turn speech into text word by word. Nothing is saved. */
+    openLiveVoice(language?: Language): Promise<LiveSession> {
+      if (!openLive) throw chatProblem('voice_unavailable');
+      return openLive(language);
+    },
+
     /** Turns speech into text for the message box. Nothing is saved. */
-    async transcribe(bytes: Buffer): Promise<string> {
+    async transcribe(bytes: Buffer, language?: Language): Promise<string> {
       if (!listen) throw chatProblem('voice_unavailable');
-      return (await listen(bytes)).text;
+      return (await listen(bytes, language)).text;
     },
 
     /** Saves a recording with its text, and answers the text like a typed message. */
-    sendVoice(identity: ChatIdentity, channel: Channel, bytes: Buffer): Promise<SentVoice> {
+    sendVoice(
+      identity: ChatIdentity,
+      channel: Channel,
+      bytes: Buffer,
+      language?: Language,
+    ): Promise<SentVoice> {
       if (!listen) throw chatProblem('voice_unavailable');
       return takeTurn(identity, async () => {
-        const { text, ...recording } = await listen(bytes);
+        const { text, ...recording } = await listen(bytes, language);
         return answer(identity, channel, text, recording);
       });
     },

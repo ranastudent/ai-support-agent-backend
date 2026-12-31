@@ -14,7 +14,7 @@ import { createSearch } from './chat/search.js';
 import { createChatService } from './chat/service.js';
 import { deleteOldVoice } from './chat/recordings.js';
 import { createChatTokens } from './chat/tokens.js';
-import { createListen } from './chat/voice.js';
+import { createListen, createOpenLive } from './chat/voice.js';
 import { loadEnv, type Env } from './config/env.js';
 import { createDatabase } from './db/client.js';
 import { createRedis } from './db/redis.js';
@@ -53,6 +53,7 @@ const chat = createChatService({
   database,
   agent,
   listen: ai && createListen(ai.transcribers, logger),
+  openLive: ai?.live && createOpenLive(ai.live, logger),
   dailyAnswerLimit: env.DAILY_ANSWER_LIMIT,
 });
 
