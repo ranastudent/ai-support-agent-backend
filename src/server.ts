@@ -26,6 +26,7 @@ import { createLogger } from './lib/logger.js';
 import { createPush } from './notifications/push.js';
 import { createNotificationService } from './notifications/service.js';
 import { createOrderService } from './orders/service.js';
+import { createReportService } from './reports/service.js';
 import { createTeachingService } from './teaching/service.js';
 import { createTicketService } from './tickets/service.js';
 import { createUsageService } from './usage/service.js';
@@ -114,6 +115,7 @@ const app = createApp({
   conversations: createConversationService(database, (...message) => channels.deliver(...message)),
   notifications,
   orders: createOrderService(database),
+  reports: createReportService(database),
   teaching: createTeachingService(database),
   tickets: createTicketService(database),
   usage: createUsageService(database),
