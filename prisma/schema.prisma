@@ -24,6 +24,8 @@ model Tenant {
   orders        Order[]
   usage         UsageDaily[]
   channels      ChannelConnection[]
+  products      Product[]
+  shopSettings  ShopSettings?
 
   @@map("tenants")
 }
@@ -287,6 +289,8 @@ enum ChatForm {
   order
   /// A message and a contact for the team.
   ticket
+  /// Products, a name, a phone number and an address.
+  purchase
 
   @@map("chat_form")
 }
@@ -375,6 +379,8 @@ model ToolCall {
 }
 
 enum OrderStatus {
+  /// Sent in the chat. The shop has not looked at it yet.
+  new
   processing
   shipped
   delivered
@@ -383,17 +389,21 @@ enum OrderStatus {
   @@map("order_status")
 }
 
-/// Demo data for the order tool. A real shop would connect its own system here.
+/// Orders from the chat, and invented ones for trying the order check.
 model Order {
   id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenantId     String      @map("tenant_id") @db.Uuid
   number       String
   customerName String      @map("customer_name")
-  email        String
+  /// Null for an order from the chat.
+  email        String?
   phone        String
+  address      String?
   status       OrderStatus
   items        String
+  /// With the delivery.
   totalTaka    Int         @map("total_taka")
+  deliveryTaka Int?        @map("delivery_taka")
   expectedOn   DateTime?   @map("expected_on") @db.Date
   createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -403,6 +413,36 @@ model Order {
   @@unique([tenantId, number])
   @@unique([tenantId, id])
   @@map("orders")
+}
+
+/// What the shop sells in the chat.
+model Product {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  name      String
+  priceTaka Int      @map("price_taka")
+  inStock   Boolean  @default(true) @map("in_stock")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, name])
+  @@map("products")
+}
+
+/// How a shop takes orders. Without a row, it takes none.
+model ShopSettings {
+  tenantId         String  @id @map("tenant_id") @db.Uuid
+  takesOrders      Boolean @default(false) @map("takes_orders")
+  /// A list of `{ name, priceTaka }`.
+  deliveryAreas    Json    @default("[]") @map("delivery_areas")
+  freeDeliveryFrom Int?    @map("free_delivery_from")
+  /// The number of the next order from the chat.
+  nextOrder        Int     @default(1001) @map("next_order")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("shop_settings")
 }
 
 enum TicketStatus {

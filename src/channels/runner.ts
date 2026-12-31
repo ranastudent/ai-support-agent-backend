@@ -35,6 +35,8 @@ type Dependencies = {
   secrets: ChannelSecrets;
   logger: Logger;
   sendRetryMs?: number;
+  /** The page where a customer of a messenger fills in an order. */
+  orderLink: (identity: ChatIdentity) => Promise<string>;
 };
 
 /**
@@ -49,6 +51,7 @@ export function createChannelRunner({
   secrets,
   logger,
   sendRetryMs = SEND_RETRY_MS,
+  orderLink,
 }: Dependencies) {
   const messagesPerCustomer = createRateLimiter({ limit: 20, windowMs: 10 * 60_000 });
   const workers = new Set<Promise<void>>();
@@ -168,7 +171,9 @@ export function createChannelRunner({
           : filled?.type === 'ticket'
             ? await chat.openTicket(identity, channel, filled)
             : await chat.send(identity, channel, text.trim().slice(0, MAX_LENGTH));
-      return message && formatReply(message, maxLength);
+      if (!message) return null;
+      const reply = formatReply(message, maxLength);
+      return message.form?.type === 'purchase' ? `${reply}\n\n${await orderLink(identity)}` : reply;
     } catch (error) {
       if (!(error instanceof HttpError)) throw error;
       if (error.code === 'order_not_found') {

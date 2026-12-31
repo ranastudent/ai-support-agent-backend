@@ -12,6 +12,8 @@ const order = {
   status: 'shipped' as const,
   items: '2 x green tea',
   totalTaka: 900,
+  address: null,
+  deliveryTaka: null,
   expectedOn: new Date('2027-01-03'),
   createdAt: new Date(),
 };
