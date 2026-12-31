@@ -1,8 +1,12 @@
 import { z } from 'zod';
 import {
   accountSchema,
+  googleJoinSchema,
   googleLinkSchema,
   googleLoginSchema,
+  invitationInfoSchema,
+  invitationQuerySchema,
+  joinSchema,
   loginSchema,
   sessionSchema,
   signupSchema,
@@ -56,6 +60,12 @@ import {
   teachQuestionSchema,
   teachSchema,
 } from '../teaching/schemas.js';
+import {
+  changeMemberSchema,
+  inviteSchema,
+  newInvitationSchema,
+  teamSchema,
+} from '../team/schemas.js';
 import { changeTicketSchema, ticketListSchema } from '../tickets/schemas.js';
 import { usageSchema } from '../usage/schemas.js';
 import { changeWidgetSchema, widgetSettingsSchema } from '../widget/schemas.js';
@@ -103,6 +113,19 @@ const voiceErrors = {
   422: error('`voice_unclear`: no words could be heard'),
   429: error('Too many messages'),
   503: error('`voice_unavailable` or `chat_unavailable`'),
+};
+
+const ownerErrors = {
+  401: error('Not logged in'),
+  403: error('`not_allowed`: only the owner may do this'),
+};
+
+const joinResponses = {
+  201: json(sessionSchema, 'Joined and logged in'),
+  400: error('A field is missing or wrong, or `google_login_invalid`'),
+  404: error('`invitation_invalid`: used already, or too old'),
+  409: error('`email_taken`: this email already has an account'),
+  429: error('Too many attempts'),
 };
 
 const channelResponses = {
@@ -343,6 +366,95 @@ export const openApiDocument = {
           200: json(widgetSettingsSchema, 'The new settings'),
           400: error('A field is missing or wrong'),
           401: error('Not logged in'),
+        },
+      },
+    },
+    '/api/v1/auth/invitation': {
+      post: {
+        operationId: 'getInvitation',
+        summary: 'What an invitation link stands for',
+        requestBody: input(invitationQuerySchema),
+        responses: {
+          200: json(invitationInfoSchema, 'The business and the role'),
+          404: error('`invitation_invalid`: used already, or too old'),
+          429: error('Too many attempts'),
+        },
+      },
+    },
+    '/api/v1/auth/join': {
+      post: {
+        operationId: 'join',
+        summary: 'Create a login in the business that sent the invitation',
+        requestBody: input(joinSchema),
+        responses: joinResponses,
+      },
+    },
+    '/api/v1/auth/google/join': {
+      post: {
+        operationId: 'joinWithGoogle',
+        summary: 'The same with a Google account',
+        requestBody: input(googleJoinSchema),
+        responses: joinResponses,
+      },
+    },
+    '/api/v1/team': {
+      get: {
+        operationId: 'getTeam',
+        summary: 'Who can open the dashboard, and who is invited. Only for the owner.',
+        security: accessToken,
+        responses: { 200: json(teamSchema, 'The team'), ...ownerErrors },
+      },
+    },
+    '/api/v1/team/invitations': {
+      post: {
+        operationId: 'invite',
+        summary: 'Make a link that lets one person join. It works once, for 7 days.',
+        security: accessToken,
+        requestBody: input(inviteSchema),
+        responses: {
+          201: json(newInvitationSchema, 'The invitation with the token for the link'),
+          400: error('A field is missing or wrong'),
+          409: error('`team_full`'),
+          ...ownerErrors,
+        },
+      },
+    },
+    '/api/v1/team/invitations/{id}': {
+      delete: {
+        operationId: 'cancelInvitation',
+        summary: 'Make a link useless',
+        security: accessToken,
+        parameters: [pathId],
+        responses: {
+          204: { description: 'Deleted' },
+          404: error('`member_not_found`'),
+          ...ownerErrors,
+        },
+      },
+    },
+    '/api/v1/team/members/{id}': {
+      patch: {
+        operationId: 'changeMember',
+        summary: 'Give a member another role. It works at once.',
+        security: accessToken,
+        parameters: [pathId],
+        requestBody: input(changeMemberSchema),
+        responses: {
+          204: { description: 'Changed' },
+          400: error('This role does not exist'),
+          404: error('`member_not_found`, also for the owner'),
+          ...ownerErrors,
+        },
+      },
+      delete: {
+        operationId: 'removeMember',
+        summary: 'Remove a member, who is logged out at once',
+        security: accessToken,
+        parameters: [pathId],
+        responses: {
+          204: { description: 'Removed' },
+          404: error('`member_not_found`, also for the owner'),
+          ...ownerErrors,
         },
       },
     },

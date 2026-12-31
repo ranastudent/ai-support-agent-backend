@@ -21,7 +21,7 @@ export type ChannelDependencies = {
 export function createChannelRouter({ service, accessTokens }: ChannelDependencies) {
   const router = Router();
   const connects = createRateLimiter({ limit: 20, windowMs: 60 * 60_000 });
-  router.use('/channels', requireLogin(accessTokens), (_req, res, next) => {
+  router.use('/channels', requireLogin(accessTokens, 'owner'), (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });

@@ -4,20 +4,26 @@ import { withTenant, type TenantTransaction } from '../db/tenant.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { GoogleIdentity } from './google.js';
 import { hashPassword, verifyPassword } from './password.js';
-import type { Account, LoginInput, SignupInput } from './schemas.js';
+import type { Account, InvitationInfo, JoinInput, LoginInput, SignupInput } from './schemas.js';
 import {
   createRefreshToken,
   hashRefreshToken,
+  readInvitationToken,
   readRefreshToken,
   REFRESH_TOKEN_SECONDS,
   type Identity,
 } from './tokens.js';
 
 export type Session = Identity & { refreshToken: string };
+/** Whose login it is. The role is read from the database for every new token. */
+type Login = Pick<Identity, 'tenantId' | 'userId'>;
 
-type NewOwner = { email: string } & (
+type NewLogin = { email: string } & (
   { passwordHash: string } | { googleId: string; emailVerified: true }
 );
+
+type Joining = { result: 'joined'; session: Session } | { result: 'link_invalid' | 'email_taken' };
+class LinkUsedError extends Error {}
 
 type GoogleLogin =
   | { result: 'logged_in' | 'signed_up'; session: Session }
@@ -36,14 +42,14 @@ export function createAuthService(database: Database) {
   const decoyHash = hashPassword(randomUUID());
 
   /** Returns null when the email or the Google account already has an account. */
-  async function createAccount(businessName: string, owner: NewOwner): Promise<Session | null> {
+  async function createAccount(businessName: string, owner: NewLogin): Promise<Session | null> {
     const tenantId = randomUUID();
     try {
       return await withTenant(database, tenantId, async (tx) => {
         await tx.tenant.create({
           data: { id: tenantId, name: businessName, slug: createSlug(businessName) },
         });
-        const user = await tx.user.create({ data: { ...owner, tenantId } });
+        const user = await tx.user.create({ data: { ...owner, tenantId, role: 'owner' } });
         return issueToken(tx, { tenantId, userId: user.id }, randomUUID());
       });
     } catch (error) {
@@ -52,7 +58,33 @@ export function createAuthService(database: Database) {
     }
   }
 
-  function startSession(identity: Identity): Promise<Session> {
+  /** Makes the member and uses up the invitation, or does neither. */
+  async function join(token: string, member: NewLogin): Promise<Joining> {
+    const invitation = readInvitationToken(token);
+    if (!invitation) return { result: 'link_invalid' };
+    const { tenantId, hash: tokenHash } = invitation;
+    try {
+      return await withTenant(database, tenantId, async (tx): Promise<Joining> => {
+        const found = await tx.invitation.findFirst({
+          where: { tokenHash, expiresAt: { gt: new Date() } },
+        });
+        if (!found) return { result: 'link_invalid' };
+        const { name, role } = found;
+        const user = await tx.user.create({ data: { ...member, tenantId, name, role } });
+        // Two people can open the same link at once. The later one finds nothing to delete.
+        const { count } = await tx.invitation.deleteMany({ where: { id: found.id } });
+        if (count === 0) throw new LinkUsedError();
+        const session = await issueToken(tx, { tenantId, userId: user.id }, randomUUID());
+        return { result: 'joined', session };
+      });
+    } catch (error) {
+      if (error instanceof LinkUsedError) return { result: 'link_invalid' };
+      if (isDuplicateUser(error)) return { result: 'email_taken' };
+      throw error;
+    }
+  }
+
+  function startSession(identity: Login): Promise<Session> {
     return withTenant(database, identity.tenantId, async (tx) => {
       await tx.refreshToken.deleteMany({
         where: { userId: identity.userId, expiresAt: { lte: new Date() } },
@@ -112,6 +144,28 @@ export function createAuthService(database: Database) {
       // The email is taken. After a second click, the first one may have just created the account.
       return (await logInByGoogleId(googleId)) ?? { result: 'email_has_password' };
     },
+
+    /** What the page behind an invitation shows. Null for a link that does not work. */
+    async getInvitation(token: string): Promise<InvitationInfo | null> {
+      const invitation = readInvitationToken(token);
+      if (!invitation) return null;
+      const { tenantId, hash: tokenHash } = invitation;
+      const found = await withTenant(database, tenantId, (tx) =>
+        tx.invitation.findFirst({
+          where: { tokenHash, expiresAt: { gt: new Date() } },
+          include: { tenant: { select: { name: true } } },
+        }),
+      );
+      if (!found || found.role === 'owner') return null;
+      return { businessName: found.tenant.name, name: found.name, role: found.role };
+    },
+
+    async join({ token, email, password }: JoinInput): Promise<Joining> {
+      return join(token, { email, passwordHash: await hashPassword(password) });
+    },
+
+    joinWithGoogle: (token: string, { googleId, email }: GoogleIdentity): Promise<Joining> =>
+      join(token, { email, googleId, emailVerified: true }),
 
     /** Lets a logged-in user log in with Google too. This also proves the email. */
     async linkGoogle({ tenantId, userId }: Identity, google: GoogleIdentity): Promise<GoogleLink> {
@@ -175,11 +229,13 @@ export function createAuthService(database: Database) {
           include: { tenant: { select: { id: true, name: true } } },
         });
         if (!user) return null;
-        const { id, email, emailVerified, googleId, passwordHash } = user;
+        const { id, email, name, role, emailVerified, googleId, passwordHash } = user;
         return {
           user: {
             id,
             email,
+            name,
+            role,
             emailVerified,
             hasGoogle: googleId !== null,
             hasPassword: passwordHash !== null,
@@ -195,9 +251,13 @@ export type AuthService = ReturnType<typeof createAuthService>;
 
 async function issueToken(
   tx: TenantTransaction,
-  { tenantId, userId }: Identity,
+  { tenantId, userId }: Login,
   sessionId: string,
 ): Promise<Session> {
+  const { role } = await tx.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { role: true },
+  });
   const refreshToken = createRefreshToken(tenantId);
   await tx.refreshToken.create({
     data: {
@@ -208,7 +268,7 @@ async function issueToken(
       expiresAt: new Date(Date.now() + REFRESH_TOKEN_SECONDS * 1000),
     },
   });
-  return { tenantId, userId, refreshToken };
+  return { tenantId, userId, role, refreshToken };
 }
 
 /** The random ending keeps slugs unique and covers names without Latin letters. */

@@ -66,6 +66,7 @@ describe('tenant isolation', () => {
     const add = withTenant(app, a.tenantId, (tx) =>
       tx.user.create({
         data: {
+          role: 'owner',
           tenantId: b.tenantId,
           email: `x-${crypto.randomUUID()}@example.com`,
           passwordHash: 'x',
@@ -99,7 +100,7 @@ describe('tenant isolation', () => {
 
   it('does not store a user without a way to log in', async () => {
     const create = owner.user.create({
-      data: { tenantId: a.tenantId, email: `x-${crypto.randomUUID()}@example.com` },
+      data: { role: 'owner', tenantId: a.tenantId, email: `x-${crypto.randomUUID()}@example.com` },
     });
     await expect(create).rejects.toThrow(/users_password_or_google/);
   });

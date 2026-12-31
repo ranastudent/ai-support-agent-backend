@@ -41,6 +41,7 @@ export function createFailureReporter({
       text: `${method} ${path}${more > 0 ? `, and ${more} more since the last alert` : ''}`,
       path: '/dashboard',
       tag: 'server-error',
+      onlyOwner: true,
     });
   }
 

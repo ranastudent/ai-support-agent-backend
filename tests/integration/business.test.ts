@@ -31,6 +31,7 @@ async function createShop(name: string, password?: string) {
   made.push(tenantId);
   const user = await owner.user.create({
     data: {
+      role: 'owner',
       tenantId,
       email: `${tenantId}@example.com`,
       ...(password

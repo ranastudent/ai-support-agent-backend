@@ -11,7 +11,15 @@ import { HttpError, parseBody } from '../http/errors.js';
 import { createRateLimiter, enforceLimit } from '../http/rate-limit.js';
 import type { GoogleIdentity, VerifyGoogle } from './google.js';
 import { getIdentity, requireLogin } from './require-login.js';
-import { googleLinkSchema, googleLoginSchema, loginSchema, signupSchema } from './schemas.js';
+import {
+  googleJoinSchema,
+  googleLinkSchema,
+  googleLoginSchema,
+  invitationQuerySchema,
+  joinSchema,
+  loginSchema,
+  signupSchema,
+} from './schemas.js';
 import type { AuthService, Session } from './service.js';
 import { ACCESS_TOKEN_SECONDS, REFRESH_TOKEN_SECONDS, type AccessTokens } from './tokens.js';
 
@@ -110,6 +118,40 @@ export function createAuthRouter(deps: AuthDependencies) {
     await sendSession(res, 201, session);
   });
 
+  // The token is in the body and not in the address, so that no log holds it.
+  router.post('/auth/invitation', async (req, res) => {
+    const { token } = parseBody(invitationQuerySchema, req.body);
+    limitCaller(req);
+    const invitation = await service.getInvitation(token);
+    if (!invitation) throw linkInvalid();
+    res.json(invitation);
+  });
+
+  async function sendJoined(res: Response, joining: Awaited<ReturnType<AuthService['join']>>) {
+    switch (joining.result) {
+      case 'joined':
+        return sendSession(res, 201, joining.session);
+      case 'link_invalid':
+        throw linkInvalid();
+      case 'email_taken': {
+        const message = 'This email already has an account here. Use another one.';
+        throw new HttpError(409, 'email_taken', message, { fields: { email: message } });
+      }
+    }
+  }
+
+  router.post('/auth/join', async (req, res) => {
+    const input = parseBody(joinSchema, req.body);
+    limitCaller(req);
+    await sendJoined(res, await service.join(input));
+  });
+
+  router.post('/auth/google/join', requireGoogle, async (req, res) => {
+    const { token, credential } = parseBody(googleJoinSchema, req.body);
+    limitCaller(req);
+    await sendJoined(res, await service.joinWithGoogle(token, await readGoogle(credential)));
+  });
+
   router.post('/auth/login', async (req, res) => {
     const input = parseBody(loginSchema, req.body);
     const { connection, visitor } = limitCaller(req);
@@ -150,35 +192,40 @@ export function createAuthRouter(deps: AuthDependencies) {
     }
   });
 
-  router.post('/auth/google/link', requireGoogle, requireLogin(accessTokens), async (req, res) => {
-    const { credential } = parseBody(googleLinkSchema, req.body);
-    limitCaller(req);
-    const result = await service.linkGoogle(getIdentity(res), await readGoogle(credential));
-    switch (result) {
-      case 'linked':
-        return res.status(204).end();
-      case 'no_account':
-        throw new HttpError(401, 'not_logged_in', 'Please log in.');
-      case 'email_differs':
-        throw new HttpError(
-          409,
-          'google_email_differs',
-          'Choose the Google account that has the same email as this account.',
-        );
-      case 'has_other_google':
-        throw new HttpError(
-          409,
-          'google_already_connected',
-          'This account is already connected to another Google account.',
-        );
-      case 'google_in_use':
-        throw new HttpError(
-          409,
-          'google_in_use',
-          'This Google account is already used by another account.',
-        );
-    }
-  });
+  router.post(
+    '/auth/google/link',
+    requireGoogle,
+    requireLogin(accessTokens, 'staff'),
+    async (req, res) => {
+      const { credential } = parseBody(googleLinkSchema, req.body);
+      limitCaller(req);
+      const result = await service.linkGoogle(getIdentity(res), await readGoogle(credential));
+      switch (result) {
+        case 'linked':
+          return res.status(204).end();
+        case 'no_account':
+          throw new HttpError(401, 'not_logged_in', 'Please log in.');
+        case 'email_differs':
+          throw new HttpError(
+            409,
+            'google_email_differs',
+            'Choose the Google account that has the same email as this account.',
+          );
+        case 'has_other_google':
+          throw new HttpError(
+            409,
+            'google_already_connected',
+            'This account is already connected to another Google account.',
+          );
+        case 'google_in_use':
+          throw new HttpError(
+            409,
+            'google_in_use',
+            'This Google account is already used by another account.',
+          );
+      }
+    },
+  );
 
   router.post('/auth/refresh', async (req, res) => {
     const token = readCookie(req);
@@ -196,7 +243,7 @@ export function createAuthRouter(deps: AuthDependencies) {
     res.clearCookie(COOKIE, cookieOptions).status(204).end();
   });
 
-  router.get('/me', requireLogin(accessTokens), async (_req, res) => {
+  router.get('/me', requireLogin(accessTokens, 'staff'), async (_req, res) => {
     const account = await service.getAccount(getIdentity(res));
     if (!account) throw new HttpError(401, 'not_logged_in', 'Please log in.');
     res.json(account);
@@ -204,6 +251,13 @@ export function createAuthRouter(deps: AuthDependencies) {
 
   return router;
 }
+
+const linkInvalid = () =>
+  new HttpError(
+    404,
+    'invitation_invalid',
+    'This link was used already, or it is too old. Ask the owner for a new one.',
+  );
 
 function readCookie(req: Request): string | undefined {
   return parseCookie(req.headers.cookie ?? '')[COOKIE];
