@@ -4,6 +4,7 @@ import { clientAddresses } from '../http/client-address.js';
 import { parseBody } from '../http/errors.js';
 import { createRateLimiter, enforceLimit } from '../http/rate-limit.js';
 import { createByteReader } from '../http/read-bytes.js';
+import { purchaseSchema } from '../shop/schemas.js';
 import type { WidgetService } from '../widget/service.js';
 import { chatProblem } from './problems.js';
 import { isAllowedTimeZone } from './region.js';
@@ -48,6 +49,9 @@ export function createChatRouter(deps: ChatDependencies) {
   const livePerVisitor = createRateLimiter({ limit: 20, windowMs: WINDOW_MS });
   const livePerConnection = createRateLimiter({ limit: 100, windowMs: WINDOW_MS });
   const livePerTenant = createRateLimiter({ limit: 200, windowMs: 24 * 60 * 60_000 });
+  /** Each order costs the shop a phone call, so invented ones must stay few. */
+  const purchasesPerVisitor = createRateLimiter({ limit: 5, windowMs: 60 * 60_000 });
+  const purchasesPerConnection = createRateLimiter({ limit: 30, windowMs: 60 * 60_000 });
   let recordings = 0;
 
   router.use('/chat', (_req, res, next) => {
@@ -154,6 +158,19 @@ export function createChatRouter(deps: ChatDependencies) {
     const form = parseBody(checkOrderFormSchema, req.body);
     enforceMessageLimits(req);
     res.status(201).json(await service.checkOrder(getChat(res), 'web', form));
+  });
+
+  router.get('/chat/shop', requireChat, async (_req, res) => {
+    res.json(await service.getShop(getChat(res)));
+  });
+
+  router.post('/chat/purchase', requireChat, async (req, res) => {
+    const purchase = parseBody(purchaseSchema, req.body);
+    enforceMessageLimits(req);
+    const { connection, visitor } = addresses(req);
+    enforceLimit(purchasesPerConnection, connection);
+    enforceLimit(purchasesPerVisitor, visitor);
+    res.status(201).json(await service.purchase(getChat(res), 'web', purchase));
   });
 
   router.post('/chat/ticket', requireChat, async (req, res) => {

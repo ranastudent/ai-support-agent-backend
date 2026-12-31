@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { getIdentity, requireLogin } from '../auth/require-login.js';
 import type { AccessTokens } from '../auth/tokens.js';
+import { HttpError, parseBody, readUuid } from '../http/errors.js';
+import { changeOrderSchema } from './schemas.js';
 import type { OrderService } from './service.js';
 
 export type OrderDependencies = { service: OrderService; accessTokens: AccessTokens };
@@ -19,6 +21,14 @@ export function createOrderRouter({ service, accessTokens }: OrderDependencies) 
 
   router.post('/orders/demo', async (_req, res) => {
     res.status(201).json({ orders: await service.addDemoOrders(getIdentity(res).tenantId) });
+  });
+
+  router.patch('/orders/:id', async (req, res) => {
+    const change = parseBody(changeOrderSchema, req.body);
+    const id = readUuid(req.params.id);
+    if (!id) throw new HttpError(404, 'order_not_found', 'This order does not exist.');
+    await service.change(getIdentity(res).tenantId, id, change);
+    res.status(204).end();
   });
 
   return router;

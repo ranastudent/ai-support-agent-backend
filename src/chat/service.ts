@@ -9,7 +9,11 @@ import type { Recording } from '../ai/transcribe.js';
 import { languageOf, type Language } from '../lib/language.js';
 import type { Notify } from '../notifications/service.js';
 import { describeOrder, toOrderNumber, writeOrderReply } from '../orders/describe.js';
+import { canOrder, placeOrder, readCatalog } from '../shop/purchase.js';
+import { shopProblem } from '../shop/problems.js';
+import type { Purchase, Shop } from '../shop/schemas.js';
 import { toReference } from '../tickets/service.js';
+import type { Deliver } from './conversations.js';
 import { createLimitReply, type Agent, type Question, type Reply } from './agent.js';
 import { deleteOldVoice, readVoice } from './recordings.js';
 import { toMessage, withDetails } from './messages.js';
@@ -34,6 +38,8 @@ type Options = {
   /** Answers per day for all businesses together. */
   dailyAnswerLimit: number;
   notify?: Notify;
+  /** Sends the confirmation of an order to a customer in Telegram or Messenger. */
+  deliver?: Deliver;
 };
 
 /** What a customer does in a chat, on any channel. */
@@ -44,6 +50,7 @@ export function createChatService({
   openLive,
   dailyAnswerLimit,
   notify = () => undefined,
+  deliver = () => Promise.resolve(),
 }: Options) {
   /** Conversations that wait for an answer. One server instance runs at a time. */
   const answering = new Set<string>();
@@ -91,6 +98,7 @@ export function createChatService({
           available: anyOrder !== null,
           proven: proven.map((order) => ({ number: order.number, text: describeOrder(order) })),
         },
+        shop: await readCatalog(tx),
       };
       return { question, saved };
     });
@@ -255,6 +263,49 @@ export function createChatService({
           orderId: order.id,
         });
       });
+    },
+
+    /** What the customer can order. */
+    async getShop({ tenantId }: ChatIdentity): Promise<Shop> {
+      const shop = await withTenant(database, tenantId, readCatalog);
+      if (!canOrder(shop)) throw shopProblem('orders_closed');
+      return { ...shop, products: shop.products.filter(({ inStock }) => inStock) };
+    },
+
+    /** The name, the phone number and the address are saved only in the order. */
+    async purchase(
+      identity: ChatIdentity,
+      channel: Channel,
+      purchase: Purchase,
+    ): Promise<SentMessage> {
+      const { tenantId, conversationId } = identity;
+      const { sent, order, conversation } = await withTenant(database, tenantId, async (tx) => {
+        const texts = getTexts(await readLanguage(tx, conversationId));
+        const order = await placeOrder(tx, tenantId, purchase);
+        const { number, items, totalTaka } = order;
+        await saveCustomerMessage(tx, identity, channel, texts.purchase(items));
+        const sent = await saveAgentMessage(tx, identity, undefined, {
+          content: texts.purchase_saved(number, items, totalTaka),
+          outcome: 'answered',
+          orderId: order.id,
+        });
+        const conversation = await tx.conversation.findUnique({ where: { id: conversationId } });
+        return { sent, order, conversation };
+      });
+      notify(tenantId, {
+        title: `New order ${order.number}`,
+        text: `${order.items}. ${order.totalTaka} taka`,
+        path: '/dashboard/orders',
+        tag: order.id,
+      });
+      const { connectionId, externalUserId } = conversation ?? {};
+      if (connectionId && externalUserId && sent.message) {
+        // The order is saved, and the page of the customer already says so.
+        await deliver(tenantId, connectionId, externalUserId, sent.message.text).catch(
+          () => undefined,
+        );
+      }
+      return sent;
     },
 
     /** Sends a request to the team. Its contact is saved only in the ticket. */

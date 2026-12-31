@@ -21,6 +21,7 @@ import {
 } from '../notifications/routes.js';
 import { createOrderRouter, type OrderDependencies } from '../orders/routes.js';
 import { createReportRouter, type ReportDependencies } from '../reports/routes.js';
+import { createShopRouter, type ShopDependencies } from '../shop/routes.js';
 import { createTeachingRouter, type TeachingDependencies } from '../teaching/routes.js';
 import { createTicketRouter, type TicketDependencies } from '../tickets/routes.js';
 import { createUsageRouter, type UsageDependencies } from '../usage/routes.js';
@@ -40,6 +41,7 @@ export type AppDependencies = {
   notifications: NotificationDependencies['service'];
   orders: OrderDependencies['service'];
   reports: ReportDependencies['service'];
+  shop: ShopDependencies['service'];
   teaching: TeachingDependencies['service'];
   tickets: TicketDependencies['service'];
   usage: UsageDependencies['service'];
@@ -100,6 +102,7 @@ export function createApp(deps: AppDependencies) {
   app.use('/api/v1', createNotificationRouter({ service: deps.notifications, accessTokens }));
   app.use('/api/v1', createOrderRouter({ service: deps.orders, accessTokens }));
   app.use('/api/v1', createReportRouter({ service: deps.reports, accessTokens }));
+  app.use('/api/v1', createShopRouter({ service: deps.shop, accessTokens }));
   const { wakeRunner } = documents;
   app.use('/api/v1', createTeachingRouter({ service: deps.teaching, accessTokens, wakeRunner }));
   app.use('/api/v1', createTicketRouter({ service: deps.tickets, accessTokens }));
