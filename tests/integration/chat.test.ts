@@ -10,6 +10,7 @@ import {
   createFakeTranscriber,
 } from '../../src/ai/fake.js';
 import { createAgent } from '../../src/chat/agent.js';
+import type { SentMessage } from '../../src/chat/schemas.js';
 import type {
   Chat,
   ConversationDetail,
@@ -214,7 +215,11 @@ describe('answering', () => {
   it('never uses the documents of another business', async () => {
     const reply = await send(await startChat(), 'What do the shoes of shop B cost in taka?');
     expect(JSON.stringify(ask.mock.calls)).not.toMatch(/999|secret/);
-    expect(JSON.stringify(reply.body)).not.toMatch(/999|secret/);
+    // Without the id and the time, which can contain any digits.
+    const { message } = reply.body as SentMessage;
+    expect(JSON.stringify([message?.text, message?.sources, message?.form])).not.toMatch(
+      /999|secret/,
+    );
     const found = await search(b, 'return shoes', undefined, signal);
     expect(found.map(({ document }) => document)).toEqual(['secret.pdf']);
   });

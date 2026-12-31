@@ -91,6 +91,7 @@ const spokenLanguage = {
   schema: { type: 'string', enum: ['bn', 'en'] },
 };
 const audio = { description: 'The recording', content: { 'audio/*': binary } };
+const image = { description: 'The picture', content: { 'image/*': binary } };
 const refreshCookie = [{ refreshCookie: [] }];
 
 const voiceErrors = {
@@ -381,6 +382,19 @@ export const openApiDocument = {
           200: audio,
           401: error('Not logged in'),
           404: error('`voice_not_found`'),
+        },
+      },
+    },
+    '/api/v1/conversations/{id}/messages/{messageId}/picture': {
+      get: {
+        operationId: 'getPicture',
+        summary: 'A picture that a customer sent. It is deleted after 30 days.',
+        security: accessToken,
+        parameters: [pathId, { ...pathId, name: 'messageId' }],
+        responses: {
+          200: image,
+          401: error('Not logged in'),
+          404: error('`picture_not_found`'),
         },
       },
     },
@@ -753,6 +767,50 @@ export const openApiDocument = {
           201: json(sentVoiceSchema, 'The text of the recording, and the answer'),
           409: error('`still_answering`'),
           ...voiceErrors,
+        },
+      },
+    },
+    '/api/v1/chat/pictures': {
+      post: {
+        operationId: 'sendPicture',
+        summary: 'Send a picture as a message and wait for the answer',
+        security: chatToken,
+        parameters: [
+          {
+            name: 'X-Caption',
+            in: 'header',
+            description: 'What the customer wrote with it, encoded like a part of an address',
+            schema: { type: 'string' },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/octet-stream': { schema: { type: 'string', format: 'binary' } },
+          },
+        },
+        responses: {
+          201: json(sentVoiceSchema, 'The message with what the picture shows, and the answer'),
+          401: error('`chat_expired`'),
+          409: error('`still_answering`'),
+          413: error('`picture_too_large`: 1.5 MB at most'),
+          415: error('`picture_wrong_type`: JPEG, PNG or WebP'),
+          422: error('`picture_unclear`'),
+          429: error('Too many messages or pictures'),
+          503: error('`picture_unavailable` or `chat_unavailable`'),
+        },
+      },
+    },
+    '/api/v1/chat/messages/{id}/picture': {
+      get: {
+        operationId: 'getOwnPicture',
+        summary: 'A picture of this chat. It is deleted after 30 days.',
+        security: chatToken,
+        parameters: [pathId],
+        responses: {
+          200: image,
+          401: error('`chat_expired`'),
+          404: error('`picture_not_found`'),
         },
       },
     },

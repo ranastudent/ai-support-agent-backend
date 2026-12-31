@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { AnswerModel, Tool, ToolCall, Turn } from './answers.js';
 import { EMBEDDING_DIMENSIONS, type EmbeddingProvider } from './embeddings.js';
+import type { PictureReader } from './look.js';
 import type { Transcriber } from './transcribe.js';
 
 /** Free and offline, for tests and development. Texts that share words get similar vectors. */
@@ -19,6 +20,17 @@ export function createFakeTranscriber(): Transcriber {
     transcribe({ bytes }) {
       const [, words] = /fake:(.*)$/su.exec(bytes.toString('utf8')) ?? [];
       return Promise.resolve(words ?? 'Can I return my shoes?');
+    },
+  };
+}
+
+/** Reads the words after `fake:` in the bytes. */
+export function createFakePictureReader(): PictureReader {
+  return {
+    name: 'fake',
+    describe({ bytes }) {
+      const [, words] = /fake:(.*)$/su.exec(bytes.toString('utf8')) ?? [];
+      return Promise.resolve(words ?? 'A clay cup');
     },
   };
 }

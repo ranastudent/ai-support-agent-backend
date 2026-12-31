@@ -1,16 +1,21 @@
 import type { Message, MessageSource } from '../generated/prisma/client.js';
 import type { MessageInfo } from './schemas.js';
 
-/** The bytes of a recording are large, so they are read only when someone plays it. */
+/** Recordings and pictures are large, so their bytes are read only when someone opens them. */
 export const withDetails = {
   sources: { orderBy: { position: 'asc' } },
   voice: { select: { messageId: true } },
+  picture: { select: { messageId: true } },
 } as const;
 
-type MessageDetails = Message & { sources: MessageSource[]; voice: { messageId: string } | null };
+type MessageDetails = Message & {
+  sources: MessageSource[];
+  voice: { messageId: string } | null;
+  picture: { messageId: string } | null;
+};
 
 export function toMessage(message: MessageDetails): MessageInfo {
-  const { id, role, content, outcome, form, formValue, sources, voice, createdAt } = message;
+  const { id, role, content, outcome, form, formValue, sources, createdAt } = message;
   return {
     id,
     role,
@@ -22,7 +27,8 @@ export function toMessage(message: MessageDetails): MessageInfo {
       page,
       quote: quotedText,
     })),
-    voice: voice !== null,
+    voice: message.voice !== null,
+    picture: message.picture !== null,
     createdAt: createdAt.toISOString(),
   };
 }
