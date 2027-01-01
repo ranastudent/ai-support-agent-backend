@@ -3,7 +3,7 @@ import type { Logger } from 'pino';
 import type { AnswerModel, ToolCall, Turn } from '../ai/answers.js';
 import { AiError } from '../ai/error.js';
 import type { ChatForm, HandoverReason } from '../generated/prisma/client.js';
-import { isOtherScript, languageOf } from '../lib/language.js';
+import { findStrayLetters, isOtherScript, languageOf } from '../lib/language.js';
 import { toOrderNumber } from '../orders/describe.js';
 import { canOrder, describeCatalog } from '../shop/purchase.js';
 import type { Shop } from '../shop/schemas.js';
@@ -314,6 +314,13 @@ function checkAnswer(
   // A right answer in the wrong script is still better than none.
   if (!isLastRound && isOtherScript(message, text)) {
     return reject('Reply in the language and script of the latest message of the customer.');
+  }
+  // The answer is still readable, so it counts when the model does not correct it.
+  const stray = findStrayLetters(text, [message, ...passages.map((passage) => passage.text)]);
+  if (!isLastRound && stray) {
+    return reject(
+      `${JSON.stringify(stray)} is from another script. Write the same reply again, with every word in the script of the customer.`,
+    );
   }
   const claim = findUnprovenClaim(
     text,

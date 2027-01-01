@@ -8,6 +8,7 @@ import type { HistoryMessage } from '../../src/chat/prompt.js';
 import { isQuoteFrom } from '../../src/chat/quotes.js';
 import { isAllowedTimeZone } from '../../src/chat/region.js';
 import type { FoundPassage, Search } from '../../src/chat/search.js';
+import { findStrayLetters } from '../../src/lib/language.js';
 import { createLogger } from '../../src/lib/logger.js';
 
 const passage: FoundPassage = {
@@ -285,6 +286,31 @@ describe('the script of a reply', () => {
   it('may contain names in the other script', async () => {
     ask.mockResolvedValue(facts('return shoes within 14 days', 'The shop is called মেঘলা.'));
     expect((await send()).requests).toBe(1);
+  });
+});
+
+describe('a letter of another language in the reply', () => {
+  const broken = facts('return shoes within 14 days', 'কাপে প্রিন트 করা যায়।');
+  const question = 'কাপে নাম লেখা যায়?';
+
+  it('is corrected by the model', async () => {
+    const good = facts('return shoes within 14 days', 'কাপে প্রিন্ট করা যায়।');
+    ask.mockResolvedValueOnce(broken).mockResolvedValueOnce(good);
+    expect(await send(question)).toMatchObject({ text: 'কাপে প্রিন্ট করা যায়।', requests: 2 });
+  });
+
+  it('does not cost the customer the answer', async () => {
+    ask.mockResolvedValue(broken);
+    expect(await send(question)).toMatchObject({ outcome: 'answered', requests: 3 });
+  });
+
+  it.each([
+    ['প্রিন트 করা যায়।', '', '트'],
+    ['Green चाय is 450 taka.', '', 'चाय'],
+    ['দাম ৪৫০ টাকা। Café মেঘলা, 20 °C ☕', '', null],
+    ['हाँ, 450 taka.', 'क्या चाय है?', null],
+  ])('%s', (reply, message, stray) => {
+    expect(findStrayLetters(reply, [message])).toBe(stray);
   });
 });
 
