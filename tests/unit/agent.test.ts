@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnswerModel, ModelReply, Turn } from '../../src/ai/answers.js';
 import { AiError } from '../../src/ai/error.js';
 import { createAgent, type Question } from '../../src/chat/agent.js';
-import { findUnprovenClaim, findUnprovenPercent } from '../../src/chat/claims.js';
+import { findUnprovenClaim, findUnprovenPercent, isUnprovenNo } from '../../src/chat/claims.js';
 import { maskPersonalData } from '../../src/chat/mask.js';
 import type { HistoryMessage } from '../../src/chat/prompt.js';
 import { isQuoteFrom } from '../../src/chat/quotes.js';
@@ -323,6 +323,21 @@ describe('findUnprovenClaim', () => {
     ['Is 30% off possible? No.', 'We give no discount', null],
   ])('checks a percentage: %s', (answer, quote, claim) => {
     expect(findUnprovenPercent(answer, [quote], 'Can I get 30% off?')).toBe(claim);
+  });
+
+  it.each([
+    ['We do not sell coffee beans.', 'Delivery costs 130 taka', true],
+    ['We only sell tea and honey.', 'Green tea: 450 taka', true],
+    ['আমরা কফি বিক্রি করি না।', 'কাপে নাম লেখাতে ৫০ টাকা', true],
+    ['We do not offer payment in parts.', 'Payment in parts is not offered.', false],
+    ['Delivery costs 130 taka.', 'Delivery costs 130 taka', false],
+  ])('needs proof for a no: %s', (answer, quote, unproven) => {
+    expect(isUnprovenNo(answer, [quote])).toBe(unproven);
+  });
+
+  it('hands over when the quotes do not prove a no', async () => {
+    ask.mockResolvedValue(facts('return shoes within 14 days', 'We do not sell hats.'));
+    expect((await send()).outcome).toBe('handover');
   });
 
   it.each([
