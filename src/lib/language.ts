@@ -11,3 +11,21 @@ export function isOtherScript(message: string, reply: string): boolean {
 export function languageOf(text: string): Language {
   return /\p{Script=Bengali}/u.test(text) ? 'bn' : 'en';
 }
+
+const OTHER_SCRIPTS = [
+  ...['Hangul', 'Han', 'Hiragana', 'Katakana', 'Thai', 'Arabic', 'Hebrew', 'Cyrillic', 'Georgian'],
+  ...['Armenian', 'Devanagari', 'Gurmukhi', 'Gujarati', 'Oriya', 'Tamil', 'Telugu', 'Kannada'],
+  ...['Malayalam', 'Sinhala', 'Myanmar', 'Khmer', 'Lao', 'Tibetan', 'Ethiopic'],
+].map((name) => new RegExp(`\\p{Script=${name}}+`, 'u'));
+
+/**
+ * Small models sometimes put a letter of another language into a word, such as "প্রিন트". Returns
+ * such letters, unless the customer or the documents use the same script.
+ */
+export function findStrayLetters(reply: string, known: string[]): string | null {
+  for (const script of OTHER_SCRIPTS) {
+    const found = script.exec(reply)?.[0];
+    if (found && !known.some((text) => script.test(text))) return found;
+  }
+  return null;
+}
