@@ -84,3 +84,12 @@ function isCalculated(result: number, quotes: string[]): boolean {
     );
   });
 }
+
+const SAYS_NO =
+  /\bwe (?:\w+ )?(?:only (?:sell|offer)|(?:do not|don['’]t) (?:\w+ )?(?:sell|offer|stock|carry))\b|বিক্রি করি না|বিক্রি হয় না|\bbikri kori na\b/iu;
+const PROVES_NO =
+  /\b(?:not|no|never|only|cannot|sold out)\b|n['’]t\b|(?<![\p{L}\p{M}])(?:না|নেই|নয়|শুধু)(?![\p{L}\p{M}])/iu;
+
+/** "We do not sell coffee" is a fact too. That no passage names coffee does not prove it. */
+export const isUnprovenNo = (text: string, quotes: string[]): boolean =>
+  SAYS_NO.test(text) && !quotes.some((quote) => PROVES_NO.test(quote));

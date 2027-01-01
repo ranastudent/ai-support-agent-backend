@@ -7,7 +7,7 @@ import { isOtherScript, languageOf } from '../lib/language.js';
 import { toOrderNumber } from '../orders/describe.js';
 import { canOrder, describeCatalog } from '../shop/purchase.js';
 import type { Shop } from '../shop/schemas.js';
-import { findUnprovenClaim, findUnprovenPercent } from './claims.js';
+import { findUnprovenClaim, findUnprovenPercent, isUnprovenNo } from './claims.js';
 import { maskPersonalData } from './mask.js';
 import {
   checkOrderSchema,
@@ -334,6 +334,14 @@ function checkAnswer(
     return finish('conversation', []);
   }
 
+  if (
+    isUnprovenNo(
+      text,
+      input.data.sources.map(({ quote }) => quote),
+    )
+  ) {
+    return reject('No quote says that the business does not have this. Call hand_over.');
+  }
   const percent = findUnprovenPercent(
     text,
     input.data.sources.map(({ quote }) => quote),
