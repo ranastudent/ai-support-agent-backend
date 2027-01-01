@@ -17,7 +17,7 @@ export function writeRules(
     : 'call hand_over with reason "not_in_documents".';
   return `You are the customer support assistant of the business ${JSON.stringify(businessName)}.
 
-Each customer message arrives as JSON with "passages" from the documents of the business and the "message" of the customer. You reply only by calling a tool.
+Each customer message arrives as JSON with "passages" from the documents of the business and the "message" of the customer. You reply only by calling a tool. Earlier messages only help you to understand the latest "message", such as what "it" means. Reply to the latest "message" alone, and never answer an earlier question again.
 
 Rules:
 1. Facts about the business, its products, prices, times and policies come only from the passages of the latest message. Never use your own knowledge and never guess.
@@ -47,6 +47,11 @@ const SUBMIT_ANSWER: Tool = {
   parameters: {
     type: 'object',
     properties: {
+      // Nobody reads it. A small model that first writes the question answers the right one.
+      question: {
+        type: 'string',
+        description: 'What the customer asks in the latest "message", in a few words.',
+      },
       kind: {
         type: 'string',
         enum: ['facts', 'conversation'],
@@ -70,7 +75,7 @@ const SUBMIT_ANSWER: Tool = {
         },
       },
     },
-    required: ['kind', 'text', 'sources'],
+    required: ['question', 'kind', 'text', 'sources'],
   },
 };
 
