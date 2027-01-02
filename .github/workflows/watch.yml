@@ -21,7 +21,7 @@ concurrency:
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -31,12 +31,14 @@ jobs:
     steps:
       - name: Ask the API, its database and the website
         id: check
-        # The free server sleeps, so the first answer can take two minutes.
+        # While the free server sleeps, Render refuses the calls of the first minute with a 502 and
+        # does not start it. A later call does. So this keeps asking for about five minutes.
         run: |
           problems=""
           for url in "$API/api/v1/status" "$SITE/"; do
             curl --silent --show-error --fail --location --output /dev/null \
-              --max-time 90 --retry 4 --retry-delay 15 --retry-all-errors "$url" \
+              --max-time 90 --retry 20 --retry-delay 15 --retry-max-time 300 \
+              --retry-all-errors "$url" \
               || problems="$problems- $url"$'\n'
           done
           { echo "problems<<END"; printf '%s' "$problems"; echo "END"; } >> "$GITHUB_OUTPUT"
@@ -46,14 +48,16 @@ jobs:
           PROBLEMS: ${{ steps.check.outputs.problems }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          open=$(gh issue list --state open --author "app/github-actions" --limit 50 \
-            --json number,title --jq "[.[] | select(.title == env.TITLE)][0].number // empty")
+          open=$(gh api --method GET "repos/$GH_REPO/issues" -f state=open -f per_page=100 \
+            -f creator='github-actions[bot]' --jq '.[] | select(.title == env.TITLE) | .number')
           if [ -n "$PROBLEMS" ] && [ -z "$open" ]; then
             gh issue create --title "$TITLE" --body "No answer from:
 
           $PROBLEMS
           Details: $RUN"
-          elif [ -z "$PROBLEMS" ] && [ -n "$open" ]; then
-            gh issue close "$open" --comment "Everything answers again. $RUN"
+          elif [ -z "$PROBLEMS" ]; then
+            for number in $open; do
+              gh issue close "$number" --comment "Everything answers again. $RUN"
+            done
           fi
           [ -z "$PROBLEMS" ]
