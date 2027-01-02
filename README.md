@@ -368,4 +368,4 @@ Container commands, API changes, backups and monitoring are in [Operations](docs
 
 **Reduanul Islam**, junior backend / full-stack developer in Dhaka, Bangladesh
 
-[GitHub](https://github.com/ranastudent) · [LinkedIn](https://www.linkedin.com/in/reduanul-islam-801363295/)
+[GitHub](https://github.com/ranastudent)
